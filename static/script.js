@@ -105,7 +105,12 @@ async function handleResendCode() {
         });
         const data = await res.json();
         if (res.ok) {
-            showAlert(data.message, 'success');
+            if (data.fallback_code) {
+                document.getElementById('verify-code').value = data.fallback_code;
+                showAlert(`${data.message} Code: ${data.fallback_code}`, 'success');
+            } else {
+                showAlert(data.message, 'success');
+            }
             startResendCooldown(60);
         } else {
             showAlert(data.message || 'Unable to resend code.', 'error');
@@ -197,7 +202,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     document.getElementById('verify-email').value = data.email;
                     registerForm.reset();
                     showPanel('verify');
-                    showAlert(data.message, 'success');
+                    if (data.fallback_code) {
+                        document.getElementById('verify-code').value = data.fallback_code;
+                        showAlert(`${data.message} Code: ${data.fallback_code}`, 'success');
+                    } else {
+                        showAlert(data.message, 'success');
+                    }
                     startResendCooldown(60);
                 } else {
                     showAlert(data.message || 'Registration failed.', 'error');
@@ -382,7 +392,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     setupInitForm.classList.remove('active');
                     document.getElementById('setup-verify-form').classList.add('active');
                     document.getElementById('setup-subtitle').textContent = 'Step 2: Verify Owner Email';
-                    showAlert(data.message, 'success');
+                    if (data.fallback_code) {
+                        document.getElementById('setup-verify-code').value = data.fallback_code;
+                        showAlert(`${data.message} Code: ${data.fallback_code}`, 'success');
+                    } else {
+                        showAlert(data.message, 'success');
+                    }
                 } else {
                     showAlert(data.message || `Setup failed (HTTP ${res.status}).`, 'error');
                 }

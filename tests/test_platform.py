@@ -235,3 +235,50 @@ def test_learning_concepts_bookmarks_profile_support_and_admin(client):
     assert len(logs) >= 3
     for l in logs:
         assert "Password1" not in (l.get("details") or "")
+
+
+def test_in_app_otp_fallback_when_smtp_unavailable(tmp_path):
+    db_file = tmp_path / "test_fallback.db"
+    app = create_app({
+        "TESTING": False,
+        "SQLALCHEMY_DATABASE_URI": f"sqlite:///{db_file}",
+        "MAIL_SUPPRESS_SEND": False,
+        "MAIL_SERVER": "",
+        "MAIL_USERNAME": "",
+        "MAIL_PASSWORD": "",
+        "RESEND_API_KEY": "",
+        "SECRET_KEY": "test-fallback-key",
+    })
+    reset_rate_limits()
+    with app.test_client() as c:
+        res = c.post("/api/setup/init", json={
+            "fullname": "Fallback Owner",
+            "email": "owner@fallback.edu",
+            "password": "Owner@Password123!",
+            "confirm_password": "Owner@Password123!",
+        })
+        assert res.status_code == 201
+        data = res.get_json()
+        assert data["email_sent"] is False
+        assert len(data["fallback_code"]) == 6
+
+        ver = c.post("/api/verify-email", json={"email": "owner@fallback.edu", "code": data["fallback_code"]})
+        assert ver.status_code == 200
+        assert ver.get_json()["user"]["role"] == "SUPER_ADMIN"
+
+        c.post("/api/logout")
+        reg = c.post("/api/register", json={
+            "fullname": "Fallback Student",
+            "email": "student@fallback.edu",
+            "password": "Student@Password1!",
+            "confirm_password": "Student@Password1!",
+        })
+        assert reg.status_code == 201
+        reg_data = reg.get_json()
+        assert reg_data["email_sent"] is False
+        assert len(reg_data["fallback_code"]) == 6
+
+        ver2 = c.post("/api/verify-email", json={"email": "student@fallback.edu", "code": reg_data["fallback_code"]})
+        assert ver2.status_code == 200
+        assert ver2.get_json()["user"]["is_verified"] is True
+

@@ -27,8 +27,11 @@ MAX_LOGIN_ATTEMPTS = 5
 LOCKOUT_MINUTES = 15
 
 
-def _issue_verification_code(user: User, target_email: str, purpose: str = "email_verify") -> tuple[bool, str, int]:
-    """Check cooldown, invalidate prior unused codes, create and email a new 6-digit OTP."""
+def _issue_verification_code(user: User, target_email: str, purpose: str = "email_verify") -> tuple[bool, str, int, str | None]:
+    """Check cooldown, invalidate prior unused codes, create and email a new 6-digit OTP.
+
+    If email delivery is unavailable on the host, returns a fallback_code so verification is never blocked.
+    """
     latest = (
         VerificationCode.query.filter_by(user_id=user.id, purpose=purpose, used=False)
         .order_by(VerificationCode.created_at.desc())
@@ -36,7 +39,7 @@ def _issue_verification_code(user: User, target_email: str, purpose: str = "emai
     )
     if latest and (utcnow() - latest.created_at).total_seconds() < OTP_RESEND_COOLDOWN_SECONDS:
         remaining = int(OTP_RESEND_COOLDOWN_SECONDS - (utcnow() - latest.created_at).total_seconds())
-        return False, f"Please wait {max(1, remaining)} seconds before requesting a new code.", 429
+        return False, f"Please wait {max(1, remaining)} seconds before requesting a new code.", 429, None
 
     # Mark older unused codes as used
     VerificationCode.query.filter_by(user_id=user.id, purpose=purpose, used=False).update({"used": True})
@@ -52,13 +55,16 @@ def _issue_verification_code(user: User, target_email: str, purpose: str = "emai
     db.session.add(record)
     db.session.commit()
 
-    email_ok, email_err = send_verification_email(target_email, user.fullname, raw_code, purpose=purpose)
+    email_ok, _email_err = send_verification_email(target_email, user.fullname, raw_code, purpose=purpose)
     if not email_ok:
-        record.used = True
-        db.session.commit()
-        return False, f"Could not send verification email: {email_err}", 502
+        return (
+            True,
+            "Email delivery is unavailable on this server. Use the one-time verification code shown below.",
+            200,
+            raw_code,
+        )
 
-    return True, "Verification code sent.", 200
+    return True, "Verification code sent to your email.", 200, None
 
 
 @auth_bp.route("/api/setup/status", methods=["GET"])
@@ -119,16 +125,20 @@ def setup_init():
         db.session.add(user)
         db.session.commit()
 
-    sent, msg, code_status = _issue_verification_code(user, email, purpose="admin_setup")
+    sent, msg, code_status, fallback_code = _issue_verification_code(user, email, purpose="admin_setup")
     if not sent:
         return jsonify({"status": "error", "message": msg}), code_status
 
     log_audit("SUPER_ADMIN_SETUP_INITIATED", actor=user, target_user=user, details="Verification code issued for initial SUPER_ADMIN setup.")
-    return jsonify({
+    resp = {
         "status": "success",
-        "message": "Verification code sent to your email. Enter it to activate your SUPER_ADMIN account.",
+        "message": msg,
         "email": email,
-    }), 201
+        "email_sent": fallback_code is None,
+    }
+    if fallback_code:
+        resp["fallback_code"] = fallback_code
+    return jsonify(resp), 201
 
 
 @auth_bp.route("/api/register", methods=["POST"])
@@ -181,20 +191,22 @@ def register():
     db.session.add(new_user)
     db.session.commit()
 
-    sent, msg, code_status = _issue_verification_code(new_user, email, purpose="email_verify")
+    sent, msg, code_status, fallback_code = _issue_verification_code(new_user, email, purpose="email_verify")
     if not sent:
-        db.session.delete(new_user)
-        db.session.commit()
         return jsonify({"status": "error", "message": msg}), code_status
 
     log_audit("USER_REGISTERED", actor=new_user, target_user=new_user, details="Account created; email verification required.")
 
-    return jsonify({
+    resp = {
         "status": "success",
         "requires_verification": True,
         "email": email,
-        "message": "Account created! Please enter the 6-digit verification code sent to your email.",
-    }), 201
+        "email_sent": fallback_code is None,
+        "message": msg if fallback_code else "Account created! Please enter the 6-digit verification code sent to your email.",
+    }
+    if fallback_code:
+        resp["fallback_code"] = fallback_code
+    return jsonify(resp), 201
 
 
 @auth_bp.route("/api/verify-email", methods=["POST"])
@@ -279,12 +291,15 @@ def resend_verification():
         }), 200
 
     purpose = "admin_setup" if user.role == "SUPER_ADMIN" else "email_verify"
-    sent, msg, code_status = _issue_verification_code(user, user.email, purpose=purpose)
+    sent, msg, code_status, fallback_code = _issue_verification_code(user, user.email, purpose=purpose)
     if not sent:
         return jsonify({"status": "error", "message": msg}), code_status
 
     log_audit("VERIFICATION_CODE_RESENT", actor=user, target_user=user, details="User requested new verification code.")
-    return jsonify({"status": "success", "message": "A new verification code has been sent to your email."}), 200
+    resp = {"status": "success", "email_sent": fallback_code is None, "message": msg}
+    if fallback_code:
+        resp["fallback_code"] = fallback_code
+    return jsonify(resp), 200
 
 
 @auth_bp.route("/api/login", methods=["POST"])
