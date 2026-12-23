@@ -1,5 +1,10 @@
+import json
 import logging
 import smtplib
+import socket
+import ssl
+import urllib.request
+import urllib.error
 from flask import current_app
 from flask_mail import Mail, Message
 
@@ -9,11 +14,95 @@ logger = logging.getLogger(__name__)
 SMTP_TIMEOUT_SECONDS = 8
 
 
-def _deliver_email(to_email: str, subject: str, html_body: str, text_body: str) -> tuple[bool, str | None]:
-    """Send email with an explicit 8s SMTP timeout so slow/blocked SMTP never hangs Gunicorn.
+class _IPv4SMTP(smtplib.SMTP):
+    """SMTP client that prefers IPv4 to avoid Errno 101 Network is unreachable on IPv6-less containers."""
 
-    Returns (sent: bool, error_reason: str | None).
-    """
+    def _get_socket(self, host, port, timeout):
+        last_err = None
+        for family in (socket.AF_INET, socket.AF_UNSPEC):
+            try:
+                infos = socket.getaddrinfo(host, port, family, socket.SOCK_STREAM)
+            except socket.gaierror as exc:
+                last_err = exc
+                continue
+            for af, socktype, proto, _, sa in infos:
+                sock = None
+                try:
+                    sock = socket.socket(af, socktype, proto)
+                    if timeout is not None:
+                        sock.settimeout(timeout)
+                    sock.connect(sa)
+                    return sock
+                except OSError as exc:
+                    last_err = exc
+                    if sock is not None:
+                        sock.close()
+        if last_err:
+            raise last_err
+        raise OSError("Unable to resolve SMTP host")
+
+
+class _IPv4SMTP_SSL(smtplib.SMTP_SSL):
+    """SMTP_SSL client that prefers IPv4 while preserving TLS SNI hostname verification."""
+
+    def _get_socket(self, host, port, timeout):
+        last_err = None
+        for family in (socket.AF_INET, socket.AF_UNSPEC):
+            try:
+                infos = socket.getaddrinfo(host, port, family, socket.SOCK_STREAM)
+            except socket.gaierror as exc:
+                last_err = exc
+                continue
+            for af, socktype, proto, _, sa in infos:
+                sock = None
+                try:
+                    sock = socket.socket(af, socktype, proto)
+                    if timeout is not None:
+                        sock.settimeout(timeout)
+                    sock.connect(sa)
+                    return self.context.wrap_socket(sock, server_hostname=self._host)
+                except OSError as exc:
+                    last_err = exc
+                    if sock is not None:
+                        sock.close()
+        if last_err:
+            raise last_err
+        raise OSError("Unable to resolve SMTP host")
+
+
+def _send_via_resend(api_key: str, sender: str, to_email: str, subject: str, html_body: str, text_body: str) -> tuple[bool, str | None]:
+    """Send email over HTTPS (port 443) via Resend API for hosts that block outbound SMTP."""
+    payload = json.dumps({
+        "from": sender,
+        "to": [to_email],
+        "subject": subject,
+        "html": html_body,
+        "text": text_body,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        "https://api.resend.com/emails",
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "MUSTudy-Hub/2.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=SMTP_TIMEOUT_SECONDS) as resp:
+            if 200 <= resp.status < 300:
+                return True, None
+            return False, f"Resend API returned HTTP {resp.status}."
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="ignore")
+        return False, f"Resend API error (HTTP {exc.code}): {body[:160]}"
+    except Exception as exc:
+        return False, f"HTTPS email error ({type(exc).__name__}: {exc})."
+
+
+def _deliver_email(to_email: str, subject: str, html_body: str, text_body: str) -> tuple[bool, str | None]:
+    """Send email via Resend HTTPS API (if RESEND_API_KEY is set) or IPv4-first SMTP with 8s timeout."""
     outbox = current_app.extensions.setdefault("mustudy_outbox", [])
     outbox.append({
         "to": to_email,
@@ -24,6 +113,11 @@ def _deliver_email(to_email: str, subject: str, html_body: str, text_body: str) 
 
     if current_app.config.get("TESTING") or current_app.config.get("MAIL_SUPPRESS_SEND"):
         return True, None
+
+    resend_key = (current_app.config.get("RESEND_API_KEY") or "").strip()
+    sender = current_app.config.get("MAIL_DEFAULT_SENDER") or current_app.config.get("MAIL_USERNAME") or "noreply@mustudy.hub"
+    if resend_key:
+        return _send_via_resend(resend_key, sender, to_email, subject, html_body, text_body)
 
     host = (current_app.config.get("MAIL_SERVER") or "").strip()
     port = int(current_app.config.get("MAIL_PORT") or 587)
@@ -43,14 +137,15 @@ def _deliver_email(to_email: str, subject: str, html_body: str, text_body: str) 
         raw_mime = msg.as_string()
 
         if use_ssl or port == 465:
-            with smtplib.SMTP_SSL(host, port, timeout=SMTP_TIMEOUT_SECONDS) as smtp:
+            ctx = ssl.create_default_context()
+            with _IPv4SMTP_SSL(host, port, timeout=SMTP_TIMEOUT_SECONDS, context=ctx) as smtp:
                 smtp.login(username, password)
                 smtp.sendmail(sender, [to_email], raw_mime)
         else:
-            with smtplib.SMTP(host, port, timeout=SMTP_TIMEOUT_SECONDS) as smtp:
+            with _IPv4SMTP(host, port, timeout=SMTP_TIMEOUT_SECONDS) as smtp:
                 smtp.ehlo()
                 if use_tls:
-                    smtp.starttls()
+                    smtp.starttls(context=ssl.create_default_context())
                     smtp.ehlo()
                 smtp.login(username, password)
                 smtp.sendmail(sender, [to_email], raw_mime)
@@ -60,7 +155,7 @@ def _deliver_email(to_email: str, subject: str, html_body: str, text_body: str) 
         logger.error("Failed to send email to %s: %s", to_email, reason)
         return False, reason
     except Exception as exc:
-        reason = f"SMTP connection error ({type(exc).__name__}: {exc})."
+        reason = f"SMTP connection error ({type(exc).__name__}: {exc}). If your host blocks SMTP ports, set RESEND_API_KEY."
         logger.error("Failed to send email to %s: %s", to_email, reason)
         return False, reason
 

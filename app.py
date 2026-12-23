@@ -31,6 +31,7 @@ def create_app(test_config=None):
     app.config["MAIL_USERNAME"] = os.environ.get("MAIL_USERNAME", "")
     app.config["MAIL_PASSWORD"] = os.environ.get("MAIL_PASSWORD", "")
     app.config["MAIL_DEFAULT_SENDER"] = os.environ.get("MAIL_DEFAULT_SENDER") or app.config["MAIL_USERNAME"]
+    app.config["RESEND_API_KEY"] = os.environ.get("RESEND_API_KEY", "")
 
     if test_config:
         app.config.update(test_config)
