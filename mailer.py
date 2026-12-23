@@ -1,13 +1,19 @@
 import logging
+import smtplib
 from flask import current_app
 from flask_mail import Mail, Message
 
 mail = Mail()
 logger = logging.getLogger(__name__)
 
+SMTP_TIMEOUT_SECONDS = 8
 
-def _deliver_email(to_email: str, subject: str, html_body: str, text_body: str) -> bool:
-    """Send email via Flask-Mail. Records to test outbox when TESTING or MAIL_SUPPRESS_SEND is enabled."""
+
+def _deliver_email(to_email: str, subject: str, html_body: str, text_body: str) -> tuple[bool, str | None]:
+    """Send email with an explicit 8s SMTP timeout so slow/blocked SMTP never hangs Gunicorn.
+
+    Returns (sent: bool, error_reason: str | None).
+    """
     outbox = current_app.extensions.setdefault("mustudy_outbox", [])
     outbox.append({
         "to": to_email,
@@ -17,23 +23,49 @@ def _deliver_email(to_email: str, subject: str, html_body: str, text_body: str) 
     })
 
     if current_app.config.get("TESTING") or current_app.config.get("MAIL_SUPPRESS_SEND"):
-        return True
+        return True, None
 
-    if not current_app.config.get("MAIL_SERVER") or not current_app.config.get("MAIL_USERNAME"):
-        logger.warning("SMTP not configured; email to %s skipped.", to_email)
-        return False
+    host = (current_app.config.get("MAIL_SERVER") or "").strip()
+    port = int(current_app.config.get("MAIL_PORT") or 587)
+    username = (current_app.config.get("MAIL_USERNAME") or "").strip()
+    password = current_app.config.get("MAIL_PASSWORD") or ""
+    use_tls = bool(current_app.config.get("MAIL_USE_TLS"))
+    use_ssl = bool(current_app.config.get("MAIL_USE_SSL"))
+
+    if not host or not username or not password:
+        reason = "SMTP is not configured (missing MAIL_SERVER, MAIL_USERNAME, or MAIL_PASSWORD)."
+        logger.warning("Email to %s skipped: %s", to_email, reason)
+        return False, reason
 
     try:
-        sender = current_app.config.get("MAIL_DEFAULT_SENDER") or current_app.config.get("MAIL_USERNAME")
+        sender = current_app.config.get("MAIL_DEFAULT_SENDER") or username
         msg = Message(subject=subject, sender=sender, recipients=[to_email], body=text_body, html=html_body)
-        mail.send(msg)
-        return True
+        raw_mime = msg.as_string()
+
+        if use_ssl or port == 465:
+            with smtplib.SMTP_SSL(host, port, timeout=SMTP_TIMEOUT_SECONDS) as smtp:
+                smtp.login(username, password)
+                smtp.sendmail(sender, [to_email], raw_mime)
+        else:
+            with smtplib.SMTP(host, port, timeout=SMTP_TIMEOUT_SECONDS) as smtp:
+                smtp.ehlo()
+                if use_tls:
+                    smtp.starttls()
+                    smtp.ehlo()
+                smtp.login(username, password)
+                smtp.sendmail(sender, [to_email], raw_mime)
+        return True, None
+    except smtplib.SMTPAuthenticationError:
+        reason = "SMTP authentication failed. Check MAIL_USERNAME and MAIL_PASSWORD (use a Gmail App Password)."
+        logger.error("Failed to send email to %s: %s", to_email, reason)
+        return False, reason
     except Exception as exc:
-        logger.error("Failed to send email to %s: %s", to_email, exc)
-        return False
+        reason = f"SMTP connection error ({type(exc).__name__}: {exc})."
+        logger.error("Failed to send email to %s: %s", to_email, reason)
+        return False, reason
 
 
-def send_verification_email(to_email: str, fullname: str, code: str, purpose: str = "email_verify") -> bool:
+def send_verification_email(to_email: str, fullname: str, code: str, purpose: str = "email_verify") -> tuple[bool, str | None]:
     action_label = "verify your MUSTudy Hub account" if purpose == "email_verify" else "confirm your new email address"
     subject = "MUSTudy Hub — Your Verification Code"
     text_body = (
@@ -57,7 +89,7 @@ def send_verification_email(to_email: str, fullname: str, code: str, purpose: st
     return _deliver_email(to_email, subject, html_body, text_body)
 
 
-def send_password_reset_email(to_email: str, fullname: str, reset_url: str, initiated_by_admin: bool = False) -> bool:
+def send_password_reset_email(to_email: str, fullname: str, reset_url: str, initiated_by_admin: bool = False) -> tuple[bool, str | None]:
     subject = "MUSTudy Hub — Password Reset Request"
     intro = (
         "An administrator initiated a password reset for your MUSTudy Hub account."
@@ -85,7 +117,7 @@ def send_password_reset_email(to_email: str, fullname: str, reset_url: str, init
     return _deliver_email(to_email, subject, html_body, text_body)
 
 
-def send_support_notification(to_email: str, name: str, request_id: int, status: str, message: str) -> bool:
+def send_support_notification(to_email: str, name: str, request_id: int, status: str, message: str) -> tuple[bool, str | None]:
     subject = f"MUSTudy Hub Support #{request_id} — {status}"
     text_body = (
         f"Hello {name},\n\n"

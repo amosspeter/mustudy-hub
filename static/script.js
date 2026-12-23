@@ -374,7 +374,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         confirm_password: confirmPassword,
                     }),
                 });
-                const data = await res.json();
+                const rawText = await res.text();
+                let data = {};
+                try { data = JSON.parse(rawText); } catch { data = {}; }
                 if (res.ok) {
                     document.getElementById('setup-verify-email').value = data.email;
                     setupInitForm.classList.remove('active');
@@ -382,10 +384,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     document.getElementById('setup-subtitle').textContent = 'Step 2: Verify Owner Email';
                     showAlert(data.message, 'success');
                 } else {
-                    showAlert(data.message || 'Setup failed.', 'error');
+                    showAlert(data.message || `Setup failed (HTTP ${res.status}).`, 'error');
                 }
-            } catch {
-                showAlert('Network error.', 'error');
+            } catch (err) {
+                showAlert(`Connection error: ${err.message || 'Unable to reach server.'}`, 'error');
             } finally {
                 btn.disabled = false;
             }
