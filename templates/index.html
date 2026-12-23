@@ -1,103 +1,207 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MUSTudy Hub - Authentication</title>
-    
-    <!-- Google Fonts import for Inter -->
+    <title>MUSTudy Hub — Academic Learning Workspace</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    
-    <link rel="stylesheet" href="../static/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-    
+    <div class="top-floating-actions">
+        <button type="button" class="glass-pill-btn" onclick="showPanel('support')" title="Report login or access problems">
+            Help &amp; Support
+        </button>
+        <button type="button" class="glass-pill-btn" id="theme-toggle-btn" onclick="toggleAuthTheme()">
+            Dark Mode
+        </button>
+    </div>
+
     <div class="auth-container">
         <div class="auth-header">
-            <img src="../static/images/download.jpg" alt="MUSTudy Hub Logo" class="brand-logo">
-            <h2>MUSTudy Hub</h2>
-            <p class="app-description">Organize and manage your academic study links effortlessly.</p>
-            <p id="form-subtitle">Sign in to your account</p>
+            <img src="{{ url_for('static', filename='images/download.jpg') }}" alt="MUSTudy Hub Logo" class="brand-logo">
+            <h1>MUSTudy Hub</h1>
+            <p class="app-description">Your interactive academic learning ecosystem for subjects, concept discovery, and study resources.</p>
+            <span class="subtitle-badge" id="form-subtitle">Sign in to your workspace</span>
         </div>
 
-        <!-- LOGIN FORM -->
-        <form id="login-form">
+        {% if setup_required %}
+        <div class="setup-banner">
+            <span>Platform owner setup is pending.</span>
+            <a href="{{ url_for('setup_page') }}">Run Initial Setup &rarr;</a>
+        </div>
+        {% endif %}
+
+        <div id="auth-alert" class="alert-box" role="alert"></div>
+
+        <!-- PANEL 1: LOGIN -->
+        <form id="login-form" class="auth-panel active">
             <div class="form-group">
-                <label for="login-identifier">Username or Email</label>
-                <input type="text" id="login-identifier" name="identifier" placeholder="Enter username or email" required>
+                <label for="login-identifier">Email or Username</label>
+                <input type="text" id="login-identifier" placeholder="student@university.edu" required autocomplete="username">
             </div>
-            
+
             <div class="form-group">
                 <label for="login-password">Password</label>
                 <div class="password-wrapper">
-                    <input type="password" id="login-password" name="password" placeholder="Enter password" required>
-                    <span class="toggle-password" onclick="togglePasswordVisibility('login-password')">
-                        <svg viewBox="0 0 24 24" class="eye-icon">
-                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                            <circle cx="12" cy="12" r="3"></circle>
-                        </svg>
+                    <input type="password" id="login-password" placeholder="Enter your password" required autocomplete="current-password">
+                    <span class="toggle-password" onclick="togglePasswordVisibility('login-password')" aria-label="Toggle password visibility">
+                        <svg viewBox="0 0 24 24" class="eye-icon"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                     </span>
                 </div>
             </div>
-            
+
             <button type="submit" class="submit-btn">Sign In</button>
+
+            <div class="form-links">
+                <span class="link-action" onclick="showPanel('forgot')">Forgot password?</span>
+                <span class="link-action" onclick="showPanel('verify')">Verify email code</span>
+            </div>
+
             <div class="form-toggle">
-                Don't have an account? <span onclick="toggleForms('register')">Register here</span>
+                New to MUSTudy Hub? <span class="link-action" onclick="showPanel('register')">Create an account</span>
             </div>
         </form>
 
-        <!-- REGISTER FORM -->
-        <form id="register-form">
+        <!-- PANEL 2: REGISTER -->
+        <form id="register-form" class="auth-panel">
             <div class="form-group">
                 <label for="reg-fullname">Full Name</label>
-                <input type="text" id="reg-fullname" name="fullname" placeholder="Amos John" required>
+                <input type="text" id="reg-fullname" placeholder="Amos Peter" required autocomplete="name">
             </div>
-            
+
             <div class="form-group">
                 <label for="reg-email">Email Address</label>
-                <input type="email" id="reg-email" name="email" placeholder="example@email.com" required>
+                <input type="email" id="reg-email" placeholder="amos@university.edu" required autocomplete="email">
             </div>
-            
-            <div class="form-group">
-                <label for="reg-username">Username</label>
-                <input type="text" id="reg-username" name="username" placeholder="amosjohn123" required>
-            </div>
-            
+
             <div class="form-group">
                 <label for="reg-password">Password</label>
                 <div class="password-wrapper">
-                    <input type="password" id="reg-password" name="password" placeholder="Create password" required>
+                    <input type="password" id="reg-password" placeholder="Create a strong password" required autocomplete="new-password" oninput="evaluatePasswordRules('reg-password', 'reg-rules')">
                     <span class="toggle-password" onclick="togglePasswordVisibility('reg-password')">
-                        <svg viewBox="0 0 24 24" class="eye-icon">
-                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                            <circle cx="12" cy="12" r="3"></circle>
-                        </svg>
+                        <svg viewBox="0 0 24 24" class="eye-icon"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                     </span>
                 </div>
+                <div class="password-rules" id="reg-rules">
+                    <div class="rule-item" data-rule="length"><span class="rule-dot"></span>8+ characters</div>
+                    <div class="rule-item" data-rule="upper"><span class="rule-dot"></span>Uppercase letter</div>
+                    <div class="rule-item" data-rule="lower"><span class="rule-dot"></span>Lowercase letter</div>
+                    <div class="rule-item" data-rule="number"><span class="rule-dot"></span>Number (0-9)</div>
+                    <div class="rule-item" data-rule="special"><span class="rule-dot"></span>Special symbol</div>
+                </div>
             </div>
-            
+
             <div class="form-group">
                 <label for="reg-confirm-password">Confirm Password</label>
                 <div class="password-wrapper">
-                    <input type="password" id="reg-confirm-password" name="confirm_password" placeholder="Confirm password" required>
+                    <input type="password" id="reg-confirm-password" placeholder="Re-enter password" required autocomplete="new-password">
                     <span class="toggle-password" onclick="togglePasswordVisibility('reg-confirm-password')">
-                        <svg viewBox="0 0 24 24" class="eye-icon">
-                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                            <circle cx="12" cy="12" r="3"></circle>
-                        </svg>
+                        <svg viewBox="0 0 24 24" class="eye-icon"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                     </span>
                 </div>
             </div>
-            
+
             <button type="submit" class="submit-btn">Create Account</button>
             <div class="form-toggle">
-                Already have an account? <span onclick="toggleForms('login')">Sign in</span>
+                Already have an account? <span class="link-action" onclick="showPanel('login')">Sign in</span>
+            </div>
+        </form>
+
+        <!-- PANEL 3: EMAIL OTP VERIFICATION -->
+        <form id="verify-form" class="auth-panel">
+            <div class="form-group">
+                <label for="verify-email">Registered Email</label>
+                <input type="email" id="verify-email" placeholder="amos@university.edu" required>
+            </div>
+            <div class="form-group">
+                <label for="verify-code">6-Digit Verification Code</label>
+                <input type="text" id="verify-code" class="otp-input" maxlength="6" pattern="\d{6}" placeholder="000000" required inputmode="numeric">
+            </div>
+            <button type="submit" class="submit-btn">Verify &amp; Continue</button>
+            <button type="button" class="secondary-btn" id="resend-code-btn" onclick="handleResendCode()">Resend Verification Code</button>
+            <div class="form-toggle">
+                <span class="link-action" onclick="showPanel('login')">Back to Sign In</span>
+            </div>
+        </form>
+
+        <!-- PANEL 4: FORGOT PASSWORD -->
+        <form id="forgot-form" class="auth-panel">
+            <div class="form-group">
+                <label for="forgot-email">Account Email Address</label>
+                <input type="email" id="forgot-email" placeholder="Enter your registered email" required>
+            </div>
+            <button type="submit" class="submit-btn">Send Reset Link</button>
+            <div class="form-toggle">
+                Remembered your password? <span class="link-action" onclick="showPanel('login')">Sign in</span>
+            </div>
+        </form>
+
+        <!-- PANEL 5: RESET PASSWORD (FROM EMAIL LINK) -->
+        <form id="reset-form" class="auth-panel">
+            <input type="hidden" id="reset-token">
+            <div class="form-group">
+                <label for="reset-password">New Password</label>
+                <div class="password-wrapper">
+                    <input type="password" id="reset-password" placeholder="Create new password" required oninput="evaluatePasswordRules('reset-password', 'reset-rules')">
+                    <span class="toggle-password" onclick="togglePasswordVisibility('reset-password')">
+                        <svg viewBox="0 0 24 24" class="eye-icon"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    </span>
+                </div>
+                <div class="password-rules" id="reset-rules">
+                    <div class="rule-item" data-rule="length"><span class="rule-dot"></span>8+ characters</div>
+                    <div class="rule-item" data-rule="upper"><span class="rule-dot"></span>Uppercase letter</div>
+                    <div class="rule-item" data-rule="lower"><span class="rule-dot"></span>Lowercase letter</div>
+                    <div class="rule-item" data-rule="number"><span class="rule-dot"></span>Number (0-9)</div>
+                    <div class="rule-item" data-rule="special"><span class="rule-dot"></span>Special symbol</div>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="reset-confirm-password">Confirm New Password</label>
+                <input type="password" id="reset-confirm-password" placeholder="Confirm new password" required>
+            </div>
+            <button type="submit" class="submit-btn">Update Password</button>
+            <div class="form-toggle">
+                <span class="link-action" onclick="showPanel('login')">Back to Sign In</span>
+            </div>
+        </form>
+
+        <!-- PANEL 6: ACCOUNT ACCESS / SUPPORT REQUEST -->
+        <form id="support-form" class="auth-panel">
+            <div class="form-group">
+                <label for="sup-name">Your Name</label>
+                <input type="text" id="sup-name" placeholder="Full name" required>
+            </div>
+            <div class="form-group">
+                <label for="sup-email">Contact Email</label>
+                <input type="email" id="sup-email" placeholder="your@email.com" required>
+            </div>
+            <div class="form-group">
+                <label for="sup-category">Issue Type</label>
+                <select id="sup-category">
+                    <option value="login_problem">Cannot sign in / Account locked</option>
+                    <option value="verification_issue">Not receiving verification code</option>
+                    <option value="account_recovery">Account access recovery</option>
+                    <option value="other">Other question</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="sup-subject">Subject</label>
+                <input type="text" id="sup-subject" placeholder="Brief summary of the issue" required>
+            </div>
+            <div class="form-group">
+                <label for="sup-desc">Details</label>
+                <textarea id="sup-desc" rows="3" placeholder="Describe what happened..." required></textarea>
+            </div>
+            <button type="submit" class="submit-btn">Submit Support Request</button>
+            <div class="form-toggle">
+                <span class="link-action" onclick="showPanel('login')">Back to Sign In</span>
             </div>
         </form>
     </div>
 
-    <script src="../static/script.js"></script>
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
 </body>
 </html>

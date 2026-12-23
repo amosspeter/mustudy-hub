@@ -1,189 +1,76 @@
 import os
 from datetime import timedelta
-from flask import Flask, render_template, request, jsonify, url_for, session, redirect
-from itsdangerous import URLSafeTimedSerializer
+from flask import Flask, render_template, redirect, url_for, session
 from dotenv import load_dotenv
-from models import db, User, Subject, Material
+from models import db, ensure_schema, User
+from mailer import mail
+from security import get_current_user
+from routes_auth import auth_bp
+from routes_learning import learning_bp
+from routes_profile import profile_bp
+from routes_admin import admin_bp
 
-# Load environment variables from .env file
 load_dotenv()
 
-app = Flask(__name__)
 
-# Basic Application Configurations
-app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY')
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///mustudy.db'
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(hours=1)
+def create_app(test_config=None):
+    app = Flask(__name__)
 
-# Initialize Extensions
-db.init_app(app)
-serializer = URLSafeTimedSerializer(app.config['SECRET_KEY'])
+    app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or "mustudy-dev-fallback-key-change-in-prod"
+    app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL") or "sqlite:///mustudy.db"
+    app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+    app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=2)
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
-# Create Database Tables before first request
-with app.app_context():
-    db.create_all()
+    # Mail configuration from environment
+    app.config["MAIL_SERVER"] = os.environ.get("MAIL_SERVER", "")
+    app.config["MAIL_PORT"] = int(os.environ.get("MAIL_PORT") or 587)
+    app.config["MAIL_USE_TLS"] = str(os.environ.get("MAIL_USE_TLS", "true")).lower() in ("1", "true", "yes")
+    app.config["MAIL_USERNAME"] = os.environ.get("MAIL_USERNAME", "")
+    app.config["MAIL_PASSWORD"] = os.environ.get("MAIL_PASSWORD", "")
+    app.config["MAIL_DEFAULT_SENDER"] = os.environ.get("MAIL_DEFAULT_SENDER") or app.config["MAIL_USERNAME"]
 
+    if test_config:
+        app.config.update(test_config)
 
-# Helper Functions
-def is_logged_in():
-    return 'user_id' in session
+    db.init_app(app)
+    mail.init_app(app)
 
+    with app.app_context():
+        ensure_schema()
 
-# Frontend Routes
-@app.route('/')
-def home():
-    if is_logged_in():
-        return redirect(url_for('dashboard'))
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(learning_bp)
+    app.register_blueprint(profile_bp)
+    app.register_blueprint(admin_bp)
 
-    return render_template('index.html')
+    @app.route("/")
+    def home():
+        user = get_current_user()
+        if user and user.is_verified and user.status == "active":
+            return redirect(url_for("dashboard"))
+        setup_required = User.query.filter_by(role="SUPER_ADMIN", is_verified=True).first() is None
+        return render_template("index.html", setup_required=setup_required)
 
+    @app.route("/setup")
+    def setup_page():
+        if User.query.filter_by(role="SUPER_ADMIN", is_verified=True).first():
+            return redirect(url_for("home"))
+        return render_template("setup.html")
 
-@app.route('/dashboard')
-def dashboard():
-    if not is_logged_in():
-        return redirect(url_for('home'))
+    @app.route("/dashboard")
+    def dashboard():
+        user = get_current_user()
+        if not user or not user.is_verified or user.status == "suspended":
+            session.pop("user_id", None)
+            return redirect(url_for("home"))
+        return render_template("dashboard.html", current_user=user)
 
-    current_user = User.query.get(session['user_id'])
-    return render_template('dashboard.html', current_user=current_user)
-
-
-# Authentication API
-@app.route('/api/register', methods=['POST'])
-def register():
-    data = request.json
-    if User.query.filter_by(email=data['email']).first():
-        return jsonify({'status': 'error', 'message': 'Email already registered.'}), 400
-    if User.query.filter_by(username=data['username']).first():
-        return jsonify({'status': 'error', 'message': 'Username already taken.'}), 400
-
-    new_user = User(
-        fullname=data['fullname'],
-        email=data['email'],
-        username=data['username'],
-        is_verified=True
-    )
-    new_user.set_password(data['password'])
-    db.session.add(new_user)
-    db.session.commit()
-
-    return jsonify({'status': 'success', 'message': 'Registration successful! You can now log in.'}), 201
+    return app
 
 
-@app.route('/api/login', methods=['POST'])
-def login():
-    data = request.json
-    identifier = data.get('identifier')
-    password = data.get('password')
+app = create_app()
 
-    user = User.query.filter((User.email == identifier) | (User.username == identifier)).first()
-
-    if not user or not user.check_password(password):
-        return jsonify({'status': 'error', 'message': 'Invalid username/email or password.'}), 401
-
-    session.permanent = True
-    session['user_id'] = user.id
-    return jsonify({'status': 'success', 'message': 'Login successful!'}), 200
-
-
-@app.route('/api/logout', methods=['POST'])
-def logout():
-    session.pop('user_id', None)
-    return jsonify({'status': 'success', 'message': 'Logged out successfully.'}), 200
-
-
-# Dashboard API (CRUD)
-@app.route('/api/subjects', methods=['GET'])
-def get_subjects():
-    if not is_logged_in():
-        return jsonify({'error': 'Unauthorized'}), 401
-
-    user_id = session['user_id']
-    subjects = Subject.query.filter_by(user_id=user_id).all()
-
-    result = []
-    for sub in subjects:
-        mats = [{'id': m.id, 'title': m.title, 'url': m.url, 'category': m.category} for m in sub.materials]
-        result.append({'id': sub.id, 'title': sub.title, 'materials': mats})
-
-    return jsonify(result), 200
-
-
-@app.route('/api/subjects', methods=['POST'])
-def create_subject():
-    if not is_logged_in():
-        return jsonify({'error': 'Unauthorized'}), 401
-
-    data = request.json
-    new_subject = Subject(title=data['title'], user_id=session['user_id'])
-    db.session.add(new_subject)
-    db.session.commit()
-    return jsonify({'status': 'success', 'id': new_subject.id}), 201
-
-
-@app.route('/api/subjects/<int:subject_id>', methods=['PUT', 'DELETE'])
-def manage_subject(subject_id):
-    if not is_logged_in():
-        return jsonify({'error': 'Unauthorized'}), 401
-
-    subject = Subject.query.filter_by(id=subject_id, user_id=session['user_id']).first()
-    if not subject:
-        return jsonify({'error': 'Subject not found'}), 404
-
-    if request.method == 'DELETE':
-        db.session.delete(subject)
-        db.session.commit()
-        return jsonify({'status': 'success', 'message': 'Subject deleted.'}), 200
-
-    if request.method == 'PUT':
-        data = request.json
-        subject.title = data['title']
-        db.session.commit()
-        return jsonify({'status': 'success', 'message': 'Subject updated.'}), 200
-
-
-@app.route('/api/materials', methods=['POST'])
-def create_material():
-    if not is_logged_in():
-        return jsonify({'error': 'Unauthorized'}), 401
-
-    data = request.json
-    new_material = Material(
-        title=data['title'],
-        url=data['url'],
-        category=data['category'],
-        subject_id=data['subject_id']
-    )
-    db.session.add(new_material)
-    db.session.commit()
-    return jsonify({'status': 'success', 'id': new_material.id}), 201
-
-
-@app.route('/api/materials/<int:material_id>', methods=['PUT', 'DELETE'])
-def manage_material(material_id):
-    if not is_logged_in():
-        return jsonify({'error': 'Unauthorized'}), 401
-
-    material = Material.query.get(material_id)
-    if not material:
-        return jsonify({'error': 'Material not found'}), 404
-
-    if material.subject.user_id != session['user_id']:
-        return jsonify({'error': 'Unauthorized action'}), 403
-
-    if request.method == 'DELETE':
-        db.session.delete(material)
-        db.session.commit()
-        return jsonify({'status': 'success', 'message': 'Material deleted.'}), 200
-
-    if request.method == 'PUT':
-        data = request.json
-        material.title = data['title']
-        material.url = data['url']
-        material.category = data['category']
-        db.session.commit()
-        return jsonify({'status': 'success', 'message': 'Material updated.'}), 200
-
-
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True)
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=True)

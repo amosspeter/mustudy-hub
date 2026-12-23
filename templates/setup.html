@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MUSTudy Hub — Initial SUPER_ADMIN Setup</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="top-floating-actions">
+        <a href="{{ url_for('home') }}" class="glass-pill-btn" style="text-decoration:none;">Sign In Portal</a>
+        <button type="button" class="glass-pill-btn" id="theme-toggle-btn" onclick="toggleAuthTheme()">Dark Mode</button>
+    </div>
+
+    <div class="auth-container">
+        <div class="auth-header">
+            <img src="{{ url_for('static', filename='images/download.jpg') }}" alt="MUSTudy Hub Logo" class="brand-logo">
+            <h1>Platform Owner Setup</h1>
+            <p class="app-description">One-time initialization to create and verify the primary <strong>SUPER_ADMIN</strong> account. This page locks permanently after completion.</p>
+            <span class="subtitle-badge" id="setup-subtitle">Step 1: Owner Credentials</span>
+        </div>
+
+        <div id="auth-alert" class="alert-box" role="alert"></div>
+
+        <!-- Step 1: Create SUPER_ADMIN -->
+        <form id="setup-init-form" class="auth-panel active">
+            <div class="form-group">
+                <label for="setup-fullname">Full Name</label>
+                <input type="text" id="setup-fullname" placeholder="Platform Owner Name" required>
+            </div>
+            <div class="form-group">
+                <label for="setup-email">Owner Email Address</label>
+                <input type="email" id="setup-email" placeholder="owner@mustudy.edu" required>
+            </div>
+            <div class="form-group">
+                <label for="setup-password">Password</label>
+                <div class="password-wrapper">
+                    <input type="password" id="setup-password" placeholder="Create strong password" required oninput="evaluatePasswordRules('setup-password', 'setup-rules')">
+                    <span class="toggle-password" onclick="togglePasswordVisibility('setup-password')">
+                        <svg viewBox="0 0 24 24" class="eye-icon"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    </span>
+                </div>
+                <div class="password-rules" id="setup-rules">
+                    <div class="rule-item" data-rule="length"><span class="rule-dot"></span>8+ characters</div>
+                    <div class="rule-item" data-rule="upper"><span class="rule-dot"></span>Uppercase letter</div>
+                    <div class="rule-item" data-rule="lower"><span class="rule-dot"></span>Lowercase letter</div>
+                    <div class="rule-item" data-rule="number"><span class="rule-dot"></span>Number (0-9)</div>
+                    <div class="rule-item" data-rule="special"><span class="rule-dot"></span>Special symbol</div>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="setup-confirm">Confirm Password</label>
+                <input type="password" id="setup-confirm" placeholder="Confirm password" required>
+            </div>
+            <button type="submit" class="submit-btn">Send Verification Code</button>
+        </form>
+
+        <!-- Step 2: Verify Email OTP -->
+        <form id="setup-verify-form" class="auth-panel">
+            <div class="form-group">
+                <label for="setup-verify-email">Owner Email</label>
+                <input type="email" id="setup-verify-email" readonly>
+            </div>
+            <div class="form-group">
+                <label for="setup-verify-code">6-Digit Verification Code</label>
+                <input type="text" id="setup-verify-code" class="otp-input" maxlength="6" placeholder="000000" required inputmode="numeric">
+            </div>
+            <button type="submit" class="submit-btn">Verify &amp; Activate SUPER_ADMIN</button>
+        </form>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
