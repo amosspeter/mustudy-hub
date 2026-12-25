@@ -1,8 +1,17 @@
+function _renderAuthThemeIcon(theme) {
+    const btn = document.getElementById('theme-toggle-btn');
+    if (!btn) return;
+    btn.title = theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode';
+    btn.setAttribute('aria-label', btn.title);
+    btn.innerHTML = theme === 'dark'
+        ? `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`
+        : `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`;
+}
+
 function initAuthTheme() {
     const saved = localStorage.getItem('mustudy_theme') || 'light';
     document.documentElement.setAttribute('data-theme', saved);
-    const btn = document.getElementById('theme-toggle-btn');
-    if (btn) btn.textContent = saved === 'dark' ? 'Light Mode' : 'Dark Mode';
+    _renderAuthThemeIcon(saved);
 }
 
 function toggleAuthTheme() {
@@ -10,8 +19,7 @@ function toggleAuthTheme() {
     const next = current === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
     localStorage.setItem('mustudy_theme', next);
-    const btn = document.getElementById('theme-toggle-btn');
-    if (btn) btn.textContent = next === 'dark' ? 'Light Mode' : 'Dark Mode';
+    _renderAuthThemeIcon(next);
 }
 
 function showAlert(message, type = 'error') {

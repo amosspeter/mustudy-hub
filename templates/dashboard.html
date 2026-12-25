@@ -108,8 +108,7 @@
                 </div>
             </div>
             <div class="topbar-actions">
-                <button class="btn btn-glass btn-sm" id="theme-toggle-top" onclick="toggleWorkspaceTheme()">Dark Mode</button>
-                <button class="btn btn-primary btn-sm" onclick="openSubjectModal(false)">+ New Subject</button>
+                <button class="icon-btn" id="theme-toggle-top" onclick="toggleWorkspaceTheme()" title="Toggle Light/Dark Mode" aria-label="Toggle Light/Dark Mode"></button>
             </div>
         </header>
 
@@ -151,7 +150,6 @@
                         <h1 class="page-title">Subjects</h1>
                         <p class="page-subtitle">Create subject folders to organize your personal links and materials for instant access.</p>
                     </div>
-                    <button class="btn btn-primary" onclick="openSubjectModal(false)">+ New Subject</button>
                 </div>
                 <div id="subjects-grid" class="subjects-grid"></div>
             </section>
@@ -169,20 +167,25 @@
                     <button class="btn btn-primary" onclick="openMaterialModal(false)">+ Add Material</button>
                 </div>
 
-                <section class="categories-grid">
-                    <div class="glass-card category-box">
+                <div id="subject-empty-state" class="glass-card empty-state" style="display:none;">
+                    <h3>No materials yet</h3>
+                    <p>Click <strong>+ Add Material</strong> to save a link and choose its category.</p>
+                </div>
+
+                <section class="categories-grid" id="subject-categories-grid">
+                    <div class="glass-card category-box" id="cat-box-Notes-Books" style="display:none;">
                         <h3>Notes &amp; Books</h3>
                         <div class="materials-list" id="list-Notes-Books"></div>
                     </div>
-                    <div class="glass-card category-box">
+                    <div class="glass-card category-box" id="cat-box-Tutorials-Links" style="display:none;">
                         <h3>Tutorials &amp; Web Links</h3>
                         <div class="materials-list" id="list-Tutorials-Links"></div>
                     </div>
-                    <div class="glass-card category-box">
+                    <div class="glass-card category-box" id="cat-box-Assignments-Projects" style="display:none;">
                         <h3>Assignments &amp; Projects</h3>
                         <div class="materials-list" id="list-Assignments-Projects"></div>
                     </div>
-                    <div class="glass-card category-box">
+                    <div class="glass-card category-box" id="cat-box-Others" style="display:none;">
                         <h3>Others / Personal</h3>
                         <div class="materials-list" id="list-Others"></div>
                     </div>
@@ -594,6 +597,11 @@
         <div id="admin-user-detail-body"></div>
     </div>
 </div>
+
+<!-- FLOATING ADD SUBJECT BUTTON (BOTTOM RIGHT) -->
+<button class="fab-btn" id="add-subject-fab" onclick="openSubjectModal(false)" title="New Subject" aria-label="New Subject">
+    <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+</button>
 
 <div class="toast-container" id="toast-container"></div>
 
