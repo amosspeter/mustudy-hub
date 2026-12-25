@@ -327,6 +327,23 @@ class AuditLog(db.Model):
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False, index=True)
 
 
+class Note(db.Model):
+    __tablename__ = "notes"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject_id = db.Column(db.Integer, db.ForeignKey("subjects.id", ondelete="SET NULL"), nullable=True, index=True)
+    title = db.Column(db.String(200), nullable=False)
+    content = db.Column(db.Text, nullable=False, default="")
+    image_url = db.Column(db.String(500), nullable=True)
+    image_position = db.Column(db.String(20), nullable=False, default="top")  # top, bottom, none
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
+
+    owner = db.relationship("User", backref=db.backref("notes", cascade="all, delete-orphan", lazy=True))
+    subject = db.relationship("Subject", backref=db.backref("notes", lazy=True))
+
+
 def ensure_schema():
     """Create new tables and safely add new columns to existing SQLite tables without data loss."""
     db.create_all()

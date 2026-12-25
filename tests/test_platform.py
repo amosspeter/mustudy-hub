@@ -282,3 +282,44 @@ def test_in_app_otp_fallback_when_smtp_unavailable(tmp_path):
         assert ver2.status_code == 200
         assert ver2.get_json()["user"]["is_verified"] is True
 
+
+def test_notion_style_notes_crud_and_images(client):
+    c, app = client
+    c.post("/api/register", json={
+        "fullname": "Notes User",
+        "email": "notes@example.com",
+        "password": "Notes@Password1!",
+        "confirm_password": "Notes@Password1!",
+    })
+    c.post("/api/verify-email", json={"email": "notes@example.com", "code": _last_otp_from_outbox(app)})
+
+    # Create note with bottom picture, code, math formula, and embedded link
+    res = c.post("/api/notes", json={
+        "title": "Physics & Python Notes",
+        "content": "# Energy\n$$E = mc^2$$\n```python\nprint('hello')\n```\n[[link|MIT OCW|https://ocw.mit.edu]]",
+        "image_url": "https://example.com/diagram.png",
+        "image_position": "bottom",
+    })
+    assert res.status_code == 201
+    note = res.get_json()["note"]
+    assert note["image_position"] == "bottom"
+    note_id = note["id"]
+
+    # Update to top picture
+    upd = c.put(f"/api/notes/{note_id}", json={
+        "title": "Updated Physics Notes",
+        "content": note["content"],
+        "image_url": "https://example.com/diagram.png",
+        "image_position": "top",
+    })
+    assert upd.status_code == 200
+    assert upd.get_json()["note"]["image_position"] == "top"
+
+    # Search notes
+    listed = c.get("/api/notes?q=Physics").get_json()
+    assert len(listed) == 1
+
+    # Delete note
+    assert c.delete(f"/api/notes/{note_id}").status_code == 200
+    assert len(c.get("/api/notes").get_json()) == 0
+

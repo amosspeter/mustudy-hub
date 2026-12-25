@@ -8,6 +8,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
 </head>
 <body data-user-role="{{ current_user.role }}" data-user-id="{{ current_user.id }}">
 
@@ -38,6 +40,10 @@
                     <button class="nav-item" data-view="subjects" onclick="switchView('subjects')">
                         <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
                         <span class="nav-label">Subjects</span>
+                    </button>
+                    <button class="nav-item" data-view="notes" onclick="switchView('notes')">
+                        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                        <span class="nav-label">Notes</span>
                     </button>
                     <button class="nav-item" data-view="library" onclick="switchView('library')">
                         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
@@ -190,6 +196,113 @@
                         <div class="materials-list" id="list-Others"></div>
                     </div>
                 </section>
+            </section>
+
+            <!-- VIEW 2C: NOTION-STYLE NOTES -->
+            <section id="view-notes" class="view-section">
+                <!-- Notes List View -->
+                <div id="notes-list-view">
+                    <div class="page-header">
+                        <div>
+                            <h1 class="page-title">Notes</h1>
+                            <p class="page-subtitle">Write clean pages with code blocks, calculation formulas, embedded links, and pictures.</p>
+                        </div>
+                        <button class="btn btn-primary" onclick="openNoteEditor(null)">+ New Note</button>
+                    </div>
+
+                    <div class="glass-card" style="margin-bottom:18px;">
+                        <div class="form-grid">
+                            <div class="field" style="margin:0;">
+                                <label>Search Notes</label>
+                                <input type="text" id="notes-search-input" placeholder="Search title or content..." oninput="loadNotes()">
+                            </div>
+                            <div class="field" style="margin:0;">
+                                <label>Filter by Subject</label>
+                                <select id="notes-subject-filter" onchange="loadNotes()">
+                                    <option value="">All Subjects</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="notes-grid" class="notes-grid"></div>
+                </div>
+
+                <!-- Calm Distraction-Free Note Workspace -->
+                <div id="note-workspace-view" class="note-page-shell" style="display:none;">
+                    <div class="note-topbar">
+                        <button class="btn btn-glass btn-sm" onclick="closeNoteWorkspace()">&larr; Back to Notes</button>
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <div class="note-mode-switch">
+                                <button type="button" class="note-mode-btn active" id="note-btn-read" onclick="setNoteMode('read')">Read</button>
+                                <button type="button" class="note-mode-btn" id="note-btn-write" onclick="setNoteMode('write')">Write</button>
+                            </div>
+                            <button type="button" class="btn btn-primary btn-sm" id="note-save-btn" onclick="saveCurrentNote()" style="display:none;">Save Note</button>
+                            <button type="button" class="icon-btn danger" id="note-delete-btn" onclick="requestDeleteCurrentNote()" title="Delete Note" aria-label="Delete Note" style="display:none;">
+                                <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- READ MODE -->
+                    <article id="note-read-pane" class="glass-card" style="padding:28px;">
+                        <img id="note-read-img-top" class="note-cover-img" style="display:none; margin-bottom:20px;" alt="Note header image">
+                        <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+                            <span class="badge" id="note-read-subject" style="display:none;"></span>
+                            <span style="font-size:12px; color:var(--text-muted);" id="note-read-date"></span>
+                        </div>
+                        <h1 id="note-read-title" style="font-size:28px; letter-spacing:-0.6px; margin-bottom:16px;"></h1>
+                        <div id="note-read-body" class="note-rendered-body"></div>
+                        <img id="note-read-img-bottom" class="note-cover-img" style="display:none; margin-top:20px;" alt="Note footer image">
+                    </article>
+
+                    <!-- WRITE MODE -->
+                    <div id="note-write-pane" class="glass-card" style="padding:24px; display:none;">
+                        <input type="text" id="note-title-input" class="note-title-input" placeholder="Untitled Note...">
+
+                        <div class="form-grid" style="margin-bottom:12px;">
+                            <div class="field" style="margin:0;">
+                                <label>Subject (Optional)</label>
+                                <select id="note-subject-select">
+                                    <option value="">Personal / General</option>
+                                </select>
+                            </div>
+                            <div class="field" style="margin:0;">
+                                <label>Featured Picture Placement</label>
+                                <select id="note-image-position">
+                                    <option value="top">At Beginning (Top)</option>
+                                    <option value="bottom">At End (Bottom)</option>
+                                    <option value="none">No Featured Picture</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="field" style="margin-bottom:14px;">
+                            <label>Featured Picture URL or Upload</label>
+                            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                                <input type="url" id="note-image-url" placeholder="https://... or upload an image" style="flex:1; min-width:200px;">
+                                <input type="file" id="note-image-file" accept="image/*" style="display:none;" onchange="uploadNoteImage(this, 'cover')">
+                                <button type="button" class="btn btn-glass btn-sm" onclick="document.getElementById('note-image-file').click()">Upload Picture</button>
+                            </div>
+                        </div>
+
+                        <div class="note-toolbar" aria-label="Note formatting tools">
+                            <button type="button" class="note-tool-btn" onclick="insertNoteSnippet('# ', '')">H1</button>
+                            <button type="button" class="note-tool-btn" onclick="insertNoteSnippet('## ', '')">H2</button>
+                            <button type="button" class="note-tool-btn" onclick="insertNoteSnippet('**', '**')">Bold</button>
+                            <button type="button" class="note-tool-btn" onclick="insertNoteSnippet('*', '*')">Italic</button>
+                            <button type="button" class="note-tool-btn" onclick="insertNoteSnippet('- ', '')">List</button>
+                            <button type="button" class="note-tool-btn" onclick="insertNoteSnippet('> ', '')">Quote</button>
+                            <button type="button" class="note-tool-btn" onclick="insertNoteCode()">+ Code</button>
+                            <button type="button" class="note-tool-btn" onclick="insertNoteFormula()">+ Formula</button>
+                            <button type="button" class="note-tool-btn" onclick="insertNoteLink()">+ Embed Link</button>
+                            <input type="file" id="note-inline-img-file" accept="image/*" style="display:none;" onchange="uploadNoteImage(this, 'inline')">
+                            <button type="button" class="note-tool-btn" onclick="document.getElementById('note-inline-img-file').click()">+ Picture</button>
+                        </div>
+
+                        <textarea id="note-content-input" class="note-editor-area" placeholder="Write anything... Markdown headings, **bold**, code blocks (```python), math formulas ($$a^2 + b^2 = c^2$$), or [Link Title](https://...)"></textarea>
+                    </div>
+                </div>
             </section>
 
             <!-- VIEW 3: SEARCH MATERIALS -->

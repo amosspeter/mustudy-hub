@@ -116,6 +116,7 @@ function switchView(viewName) {
         fab.style.display = (viewName === 'dashboard' || viewName === 'subjects') ? 'flex' : 'none';
     }
 
+    if (viewName === 'notes') loadNotes();
     if (viewName === 'library') loadLibrary();
     if (viewName === 'profile') loadProfile();
     if (viewName === 'support') loadMySupport();
@@ -875,6 +876,352 @@ async function loadAdminAuditLogs() {
             <td>${escapeHtml(l.ip_address || '')}</td>
         </tr>
     `).join('');
+}
+
+// --- NOTION-STYLE NOTES ---
+
+let notesList = [];
+let activeNoteId = null;
+
+function syncNoteSubjectDropdowns() {
+    const filterEl = document.getElementById('notes-subject-filter');
+    const selectEl = document.getElementById('note-subject-select');
+    if (filterEl) {
+        const cur = filterEl.value;
+        filterEl.innerHTML = `<option value="">All Subjects</option>` +
+            subjects.map(s => `<option value="${s.id}">${escapeHtml(s.title)}</option>`).join('');
+        filterEl.value = cur;
+    }
+    if (selectEl) {
+        const cur = selectEl.value;
+        selectEl.innerHTML = `<option value="">Personal / General</option>` +
+            subjects.map(s => `<option value="${s.id}">${escapeHtml(s.title)}</option>`).join('');
+        selectEl.value = cur;
+    }
+}
+
+async function loadNotes() {
+    syncNoteSubjectDropdowns();
+    const q = encodeURIComponent((document.getElementById('notes-search-input') || {}).value || '');
+    const subId = encodeURIComponent((document.getElementById('notes-subject-filter') || {}).value || '');
+    try {
+        notesList = await apiJson(`/api/notes?q=${q}&subject_id=${subId}`);
+        const grid = document.getElementById('notes-grid');
+        if (!grid) return;
+        if (!notesList.length) {
+            grid.innerHTML = `<div class="glass-card empty-state" style="grid-column:1/-1;"><h3>No notes yet</h3><p>Click <strong>+ New Note</strong> to write with headings, code, formulas, links, and pictures.</p></div>`;
+            return;
+        }
+        grid.innerHTML = notesList.map(n => `
+            <div class="glass-card note-card" onclick="openNoteEditor(${n.id})">
+                <div>
+                    ${n.subject_title ? `<span class="badge" style="margin-bottom:8px;">${escapeHtml(n.subject_title)}</span>` : ''}
+                    <h3 style="font-size:17px; word-break:break-word;">${escapeHtml(n.title)}</h3>
+                    <p style="font-size:13px; color:var(--text-muted); margin-top:6px;">${escapeHtml((n.content || '').replace(/[#*`$>]/g, '').slice(0, 90)) || 'Empty page'}</p>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; padding-top:10px; border-top:1px solid var(--glass-line);" onclick="event.stopPropagation()">
+                    <span style="font-size:11.5px; color:var(--text-muted);">${n.updated_at ? new Date(n.updated_at).toLocaleDateString() : ''}</span>
+                    <div class="row-actions">
+                        <button class="icon-btn" title="Edit Note" aria-label="Edit Note" onclick="openNoteEditor(${n.id}, 'write')">${ICONS.edit}</button>
+                        <button class="icon-btn danger" title="Delete Note" aria-label="Delete Note" onclick="requestDeleteNote(${n.id}, '${escapeHtml(n.title)}')">${ICONS.trash}</button>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
+function openNoteEditor(noteId = null, initialMode = null) {
+    syncNoteSubjectDropdowns();
+    activeNoteId = noteId;
+    document.getElementById('notes-list-view').style.display = 'none';
+    document.getElementById('note-workspace-view').style.display = 'block';
+
+    if (noteId) {
+        const note = notesList.find(n => n.id === noteId);
+        if (!note) return;
+        document.getElementById('note-title-input').value = note.title || '';
+        document.getElementById('note-subject-select').value = note.subject_id || '';
+        document.getElementById('note-image-url').value = note.image_url || '';
+        document.getElementById('note-image-position').value = note.image_position || 'top';
+        document.getElementById('note-content-input').value = note.content || '';
+        document.getElementById('note-delete-btn').style.display = 'inline-flex';
+        setNoteMode(initialMode || 'read');
+    } else {
+        document.getElementById('note-title-input').value = '';
+        document.getElementById('note-subject-select').value = '';
+        document.getElementById('note-image-url').value = '';
+        document.getElementById('note-image-position').value = 'top';
+        document.getElementById('note-content-input').value = '';
+        document.getElementById('note-delete-btn').style.display = 'none';
+        setNoteMode('write');
+    }
+}
+
+function closeNoteWorkspace() {
+    activeNoteId = null;
+    document.getElementById('note-workspace-view').style.display = 'none';
+    document.getElementById('notes-list-view').style.display = 'block';
+    loadNotes();
+}
+
+function setNoteMode(mode) {
+    const isWrite = mode === 'write';
+    document.getElementById('note-btn-read').classList.toggle('active', !isWrite);
+    document.getElementById('note-btn-write').classList.toggle('active', isWrite);
+    document.getElementById('note-read-pane').style.display = isWrite ? 'none' : 'block';
+    document.getElementById('note-write-pane').style.display = isWrite ? 'block' : 'none';
+    document.getElementById('note-save-btn').style.display = isWrite ? 'inline-flex' : 'none';
+    if (!isWrite) {
+        renderActiveNotePreview();
+    }
+}
+
+function renderActiveNotePreview() {
+    const title = document.getElementById('note-title-input').value.trim() || 'Untitled Note';
+    const content = document.getElementById('note-content-input').value || '';
+    const imgUrl = document.getElementById('note-image-url').value.trim();
+    const imgPos = document.getElementById('note-image-position').value;
+    const subSelect = document.getElementById('note-subject-select');
+    const subLabel = subSelect.value ? subSelect.options[subSelect.selectedIndex].text : '';
+
+    document.getElementById('note-read-title').textContent = title;
+    const subBadge = document.getElementById('note-read-subject');
+    if (subLabel) {
+        subBadge.textContent = subLabel;
+        subBadge.style.display = 'inline-flex';
+    } else {
+        subBadge.style.display = 'none';
+    }
+
+    const noteObj = activeNoteId ? notesList.find(n => n.id === activeNoteId) : null;
+    document.getElementById('note-read-date').textContent = noteObj && noteObj.updated_at
+        ? `Updated ${new Date(noteObj.updated_at).toLocaleString()}`
+        : 'Draft';
+
+    const topImg = document.getElementById('note-read-img-top');
+    const botImg = document.getElementById('note-read-img-bottom');
+    topImg.style.display = 'none';
+    botImg.style.display = 'none';
+    if (imgUrl && imgPos === 'top') {
+        topImg.src = imgUrl;
+        topImg.style.display = 'block';
+    } else if (imgUrl && imgPos === 'bottom') {
+        botImg.src = imgUrl;
+        botImg.style.display = 'block';
+    }
+
+    const bodyEl = document.getElementById('note-read-body');
+    bodyEl.innerHTML = renderNoteMarkdown(content);
+
+    // Render KaTeX formulas if KaTeX is loaded
+    if (window.katex) {
+        bodyEl.querySelectorAll('.math-expr').forEach(el => {
+            const expr = el.getAttribute('data-math') || '';
+            const displayMode = el.getAttribute('data-display') === 'true';
+            try {
+                window.katex.render(expr, el, { displayMode, throwOnError: false });
+            } catch {
+                el.textContent = expr;
+            }
+        });
+    }
+}
+
+function renderNoteMarkdown(raw) {
+    if (!raw.trim()) return `<p style="color:var(--text-muted);">Nothing written yet. Switch to <strong>Write</strong> to start typing.</p>`;
+
+    const blocks = [];
+    let text = raw;
+
+    // 1. Extract fenced code blocks ```lang ... ```
+    text = text.replace(/```([a-zA-Z0-9_+-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+        const idx = blocks.length;
+        const safeCode = escapeHtml(code.replace(/\n$/, ''));
+        blocks.push(
+            `<div class="note-code-wrap"><div class="note-code-head"><span>${escapeHtml(lang || 'code')}</span><button type="button" class="note-tool-btn" style="color:#f4f4f5;" onclick="copyCodeBlock(this)">Copy</button></div><pre><code>${safeCode}</code></pre></div>`
+        );
+        return `\n@@BLOCK_${idx}@@\n`;
+    });
+
+    // 2. Extract display math $$ ... $$
+    text = text.replace(/\$\$([\s\S]*?)\$\$/g, (_, expr) => {
+        const idx = blocks.length;
+        blocks.push(`<div class="note-math-block"><span class="math-expr" data-display="true" data-math="${escapeHtml(expr.trim())}">${escapeHtml(expr.trim())}</span></div>`);
+        return `\n@@BLOCK_${idx}@@\n`;
+    });
+
+    // 3. Process line-by-line safely
+    const lines = text.split('\n');
+    let html = '';
+    let inList = false;
+
+    function formatInline(line) {
+        let s = escapeHtml(line);
+        // Inline math $...$
+        s = s.replace(/\$([^$\n]+?)\$/g, (_, expr) => `<span class="math-expr" data-display="false" data-math="${expr}">${expr}</span>`);
+        // Inline images ![alt](url)
+        s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, url) => `<img class="note-inline-img" src="${url}" alt="${alt}">`);
+        // Links [label](url)
+        s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, label, url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${label} &#8599;</a>`);
+        // Inline code `code`
+        s = s.replace(/`([^`]+)`/g, `<code style="padding:2px 6px; border-radius:6px; background:var(--accent-soft); font-family:monospace; font-size:0.9em;">$1</code>`);
+        // Bold & Italic
+        s = s.replace(/\*\*([^*]+)\*\*/g, `<strong>$1</strong>`);
+        s = s.replace(/\*([^*]+)\*/g, `<em>$1</em>`);
+        return s;
+    }
+
+    for (const rawLine of lines) {
+        const line = rawLine.trimEnd();
+        const trimmed = line.trim();
+
+        const blockMatch = trimmed.match(/^@@BLOCK_(\d+)@@$/);
+        if (blockMatch) {
+            if (inList) { html += '</ul>'; inList = false; }
+            html += blocks[Number(blockMatch[1])];
+            continue;
+        }
+
+        // Embedded Link Card: [[link|Title|https://...]]
+        const embedMatch = trimmed.match(/^\[\[link\|([^|\]]+)\|(https?:\/\/[^\]]+)\]\]$/);
+        if (embedMatch) {
+            if (inList) { html += '</ul>'; inList = false; }
+            html += `<a class="note-embed-card" href="${escapeHtml(embedMatch[2])}" target="_blank" rel="noopener noreferrer"><div><div style="font-weight:600; color:var(--text-primary);">${escapeHtml(embedMatch[1])}</div><div style="font-size:12px; color:var(--text-muted); word-break:break-all;">${escapeHtml(embedMatch[2])}</div></div><span class="badge">Open &#8599;</span></a>`;
+            continue;
+        }
+
+        if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+            if (!inList) { html += '<ul>'; inList = true; }
+            html += `<li>${formatInline(trimmed.slice(2))}</li>`;
+            continue;
+        }
+        if (inList) { html += '</ul>'; inList = false; }
+
+        if (!trimmed) continue;
+        if (trimmed.startsWith('### ')) html += `<h3>${formatInline(trimmed.slice(4))}</h3>`;
+        else if (trimmed.startsWith('## ')) html += `<h2>${formatInline(trimmed.slice(3))}</h2>`;
+        else if (trimmed.startsWith('# ')) html += `<h1>${formatInline(trimmed.slice(2))}</h1>`;
+        else if (trimmed.startsWith('> ')) html += `<blockquote>${formatInline(trimmed.slice(2))}</blockquote>`;
+        else html += `<p>${formatInline(trimmed)}</p>`;
+    }
+    if (inList) html += '</ul>';
+    return html;
+}
+
+function copyCodeBlock(btn) {
+    const pre = btn.closest('.note-code-wrap').querySelector('pre');
+    if (!pre) return;
+    navigator.clipboard.writeText(pre.textContent).then(() => showToast('Code copied.'));
+}
+
+function insertNoteSnippet(prefix, suffix) {
+    const ta = document.getElementById('note-content-input');
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    const selected = ta.value.slice(start, end) || '';
+    const replacement = prefix + selected + suffix;
+    ta.setRangeText(replacement, start, end, 'end');
+    ta.focus();
+}
+
+function insertNoteCode() {
+    insertNoteSnippet('\n```python\n# Write your code here\n', '\n```\n');
+}
+
+function insertNoteFormula() {
+    insertNoteSnippet('\n$$\n', 'x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}\n$$\n');
+}
+
+function insertNoteLink() {
+    const title = prompt('Link title:', 'Reference Website');
+    if (!title) return;
+    const url = prompt('Paste URL (https://...):', 'https://');
+    if (!url || !url.startsWith('http')) {
+        showToast('Please enter a valid http(s) URL.', 'error');
+        return;
+    }
+    insertNoteSnippet(`\n[[link|${title}|${url}]]\n`, '');
+}
+
+async function uploadNoteImage(inputEl, target) {
+    const file = inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const formData = new FormData();
+    formData.append('image', file);
+    try {
+        const res = await fetch('/api/notes/upload-image', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Upload failed');
+        if (target === 'cover') {
+            document.getElementById('note-image-url').value = data.url;
+            showToast('Picture uploaded.');
+        } else {
+            insertNoteSnippet(`\n![${file.name}](${data.url})\n`, '');
+            showToast('Picture inserted into note.');
+        }
+    } catch (err) {
+        showToast(err.message, 'error');
+    } finally {
+        inputEl.value = '';
+    }
+}
+
+async function saveCurrentNote() {
+    const title = document.getElementById('note-title-input').value.trim();
+    if (!title) {
+        showToast('Please enter a note title.', 'error');
+        return;
+    }
+    const payload = {
+        title,
+        subject_id: document.getElementById('note-subject-select').value ? Number(document.getElementById('note-subject-select').value) : null,
+        image_url: document.getElementById('note-image-url').value.trim(),
+        image_position: document.getElementById('note-image-position').value,
+        content: document.getElementById('note-content-input').value,
+    };
+    try {
+        let res;
+        if (activeNoteId) {
+            res = await apiJson(`/api/notes/${activeNoteId}`, { method: 'PUT', body: JSON.stringify(payload) });
+        } else {
+            res = await apiJson('/api/notes', { method: 'POST', body: JSON.stringify(payload) });
+            activeNoteId = res.note.id;
+            document.getElementById('note-delete-btn').style.display = 'inline-flex';
+        }
+        const idx = notesList.findIndex(n => n.id === res.note.id);
+        if (idx >= 0) notesList[idx] = res.note;
+        else notesList.unshift(res.note);
+        showToast('Note saved.');
+        setNoteMode('read');
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
+function requestDeleteCurrentNote() {
+    if (!activeNoteId) return;
+    const title = document.getElementById('note-title-input').value.trim() || 'this note';
+    requestDeleteNote(activeNoteId, title, true);
+}
+
+function requestDeleteNote(noteId, title, fromWorkspace = false) {
+    openConfirmModal(
+        'Delete Note',
+        `Are you sure you want to delete "${title}"?`,
+        async () => {
+            try {
+                await apiJson(`/api/notes/${noteId}`, { method: 'DELETE' });
+                showToast('Note deleted.');
+                if (fromWorkspace) closeNoteWorkspace();
+                else loadNotes();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+    );
 }
 
 document.addEventListener('DOMContentLoaded', loadInitialData);

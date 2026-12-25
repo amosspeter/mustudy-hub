@@ -9,6 +9,7 @@ from routes_auth import auth_bp
 from routes_learning import learning_bp
 from routes_profile import profile_bp
 from routes_admin import admin_bp
+from routes_notes import notes_bp
 
 load_dotenv()
 
@@ -46,6 +47,7 @@ def create_app(test_config=None):
     app.register_blueprint(learning_bp)
     app.register_blueprint(profile_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(notes_bp)
 
     @app.route("/")
     def home():
