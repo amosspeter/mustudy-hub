@@ -1,8 +1,16 @@
 let currentUser = null;
 let subjects = [];
 let activeSubjectId = null;
-let activeReaderMaterialId = null;
-let previewFloating = false;
+let pendingConfirmAction = null;
+
+const ICONS = {
+    edit: `<svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`,
+    trash: `<svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`,
+    video: `<svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>`,
+    drive: `<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>`,
+    code: `<svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>`,
+    web: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>`,
+};
 
 function escapeHtml(str) {
     return String(str || '')
@@ -13,6 +21,23 @@ function escapeHtml(str) {
         .replace(/'/g, '&#39;');
 }
 
+function detectSource(url, materialType) {
+    const u = (url || '').toLowerCase();
+    if (u.includes('youtube.com') || u.includes('youtu.be') || u.includes('vimeo.com') || materialType === 'video') {
+        return { label: 'Video', icon: ICONS.video, isVideo: true };
+    }
+    if (u.includes('drive.google.com') || u.includes('docs.google.com')) {
+        return { label: 'Drive', icon: ICONS.drive, isVideo: false };
+    }
+    if (u.includes('github.com') || materialType === 'code') {
+        return { label: 'GitHub', icon: ICONS.code, isVideo: false };
+    }
+    if (u.endsWith('.pdf') || materialType === 'pdf') {
+        return { label: 'PDF', icon: ICONS.drive, isVideo: false };
+    }
+    return { label: 'Web', icon: ICONS.web, isVideo: false };
+}
+
 function showToast(message, type = 'success') {
     const container = document.getElementById('toast-container');
     if (!container) return;
@@ -20,7 +45,7 @@ function showToast(message, type = 'success') {
     el.className = `toast ${type}`;
     el.textContent = message;
     container.appendChild(el);
-    setTimeout(() => el.remove(), 3600);
+    setTimeout(() => el.remove(), 3500);
 }
 
 async function apiJson(url, options = {}) {
@@ -49,6 +74,27 @@ function closeModal(id) {
     if (el) el.classList.remove('open');
 }
 
+// Custom Liquid Glass Confirmation Pop-up
+function openConfirmModal(title, message, onConfirm, confirmLabel = 'Delete') {
+    document.getElementById('confirm-title').textContent = title;
+    document.getElementById('confirm-message').textContent = message;
+    const proceedBtn = document.getElementById('confirm-proceed-btn');
+    proceedBtn.textContent = confirmLabel;
+    pendingConfirmAction = onConfirm;
+    openModal('confirm-modal');
+}
+
+function closeConfirmModal() {
+    closeModal('confirm-modal');
+    pendingConfirmAction = null;
+}
+
+document.getElementById('confirm-proceed-btn').addEventListener('click', async () => {
+    const action = pendingConfirmAction;
+    closeConfirmModal();
+    if (action) await action();
+});
+
 function toggleSidebarCollapse() {
     document.getElementById('sidebar').classList.toggle('collapsed');
 }
@@ -64,10 +110,17 @@ function switchView(viewName) {
     document.getElementById('sidebar').classList.remove('mobile-open');
 
     if (viewName === 'library') loadLibrary();
-    if (viewName === 'bookmarks') loadBookmarks();
     if (viewName === 'profile') loadProfile();
     if (viewName === 'support') loadMySupport();
     if (viewName === 'admin') switchAdminTab('overview');
+}
+
+function switchSettingsTab(tabName, btn) {
+    document.querySelectorAll('.settings-tab-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    document.querySelectorAll('.settings-pane').forEach(p => p.classList.remove('active'));
+    const pane = document.getElementById(`settings-pane-${tabName}`);
+    if (pane) pane.classList.add('active');
 }
 
 function applyPreferences(prefs) {
@@ -82,24 +135,12 @@ function applyPreferences(prefs) {
     document.body.classList.toggle('reduce-motion', Boolean(appearance.reduce_motion));
     document.body.classList.toggle('compact-density', Boolean(appearance.compact_density));
 
-    const learning = (prefs && prefs.learning) || {};
-    previewFloating = learning.default_preview_mode === 'floating';
-    const banner = document.getElementById('onboarding-banner');
-    if (banner) {
-        banner.style.display = learning.show_onboarding_tips === false ? 'none' : 'block';
-    }
-
-    // Sync settings controls
     const setTheme = document.getElementById('set-theme');
     if (setTheme) setTheme.value = theme;
     const setMotion = document.getElementById('set-reduce-motion');
     if (setMotion) setMotion.value = String(Boolean(appearance.reduce_motion));
     const setCompact = document.getElementById('set-compact');
     if (setCompact) setCompact.value = String(Boolean(appearance.compact_density));
-    const setPreview = document.getElementById('set-preview-mode');
-    if (setPreview) setPreview.value = learning.default_preview_mode || 'side_panel';
-    const setHighlight = document.getElementById('set-auto-highlight');
-    if (setHighlight) setHighlight.value = String(learning.auto_highlight_concepts !== false);
 
     const notifs = (prefs && prefs.notifications) || {};
     const ns = document.getElementById('set-notif-security');
@@ -129,10 +170,6 @@ async function savePreferences(override = null) {
             reduce_motion: document.getElementById('set-reduce-motion').value === 'true',
             compact_density: document.getElementById('set-compact').value === 'true',
         },
-        learning: {
-            default_preview_mode: document.getElementById('set-preview-mode').value,
-            auto_highlight_concepts: document.getElementById('set-auto-highlight').value === 'true',
-        },
         notifications: {
             email_security_alerts: document.getElementById('set-notif-security').checked,
             email_support_updates: document.getElementById('set-notif-support').checked,
@@ -149,14 +186,10 @@ async function savePreferences(override = null) {
         });
         if (currentUser) currentUser.preferences = res.preferences;
         applyPreferences(res.preferences);
-        showToast('Preferences saved.');
+        showToast('Settings saved.');
     } catch (err) {
         showToast(err.message, 'error');
     }
-}
-
-async function dismissOnboarding() {
-    await savePreferences({ learning: { show_onboarding_tips: false } });
 }
 
 async function handleLogout() {
@@ -164,7 +197,7 @@ async function handleLogout() {
     window.location.href = '/';
 }
 
-// --- INITIALIZATION & DATA LOADING ---
+// --- INITIALIZATION & DATA ---
 
 async function loadInitialData() {
     try {
@@ -180,19 +213,19 @@ async function loadInitialData() {
 
 async function refreshSubjectsAndStats() {
     subjects = await apiJson('/api/subjects');
-    const bms = await apiJson('/api/bookmarks');
 
     let matCount = 0;
-    let conCount = 0;
+    let videoCount = 0;
     subjects.forEach(s => {
-        matCount += (s.materials || []).length;
-        conCount += (s.concepts || []).length;
+        (s.materials || []).forEach(m => {
+            matCount += 1;
+            if (detectSource(m.url, m.material_type).isVideo) videoCount += 1;
+        });
     });
 
     document.getElementById('stat-subjects').textContent = subjects.length;
     document.getElementById('stat-materials').textContent = matCount;
-    document.getElementById('stat-concepts').textContent = conCount;
-    document.getElementById('stat-bookmarks').textContent = (bms.materials.length + bms.concepts.length);
+    document.getElementById('stat-videos').textContent = videoCount;
 
     renderSubjectsGrid('dash-subjects-grid', subjects.slice(0, 6));
     renderSubjectsGrid('subjects-grid', subjects);
@@ -206,25 +239,28 @@ function renderSubjectsGrid(containerId, list) {
     const container = document.getElementById(containerId);
     if (!container) return;
     if (!list.length) {
-        container.innerHTML = `<div class="glass-card empty-state" style="grid-column:1/-1;"><h3>No subjects yet</h3><p>Create your first subject folder to organize lecture notes, links, and interactive concepts.</p></div>`;
+        container.innerHTML = `<div class="glass-card empty-state" style="grid-column:1/-1;"><h3>No subjects yet</h3><p>Click <strong>+ New Subject</strong> to create a folder for your links.</p></div>`;
         return;
     }
     container.innerHTML = list.map(s => `
         <div class="glass-card subject-card" onclick="openSubjectDetail(${s.id})">
             <div>
-                <span class="subject-badge">${escapeHtml(s.code || 'SUBJECT')}</span>
-                <h3 style="margin-top:10px; font-size:17px;">${escapeHtml(s.title)}</h3>
-                <p style="font-size:13px; color:var(--text-secondary); margin-top:5px;">${escapeHtml(s.description || 'Structured course materials & concepts')}</p>
+                <h3 style="font-size:17px;">${escapeHtml(s.title)}</h3>
+                <p style="font-size:13px; color:var(--text-muted); margin-top:6px;">${s.materials.length} saved link${s.materials.length === 1 ? '' : 's'}</p>
             </div>
-            <div style="display:flex; justify-content:space-between; align-items:center; font-size:12.5px; color:var(--text-muted); padding-top:10px; border-top:1px solid var(--glass-line);">
-                <span>${s.materials.length} materials &bull; ${s.concepts.length} concepts</span>
-                <div style="display:flex; gap:6px;" onclick="event.stopPropagation()">
-                    <button class="btn btn-glass btn-sm" onclick="openSubjectModal(true, ${s.id})">Edit</button>
-                    <button class="btn btn-danger btn-sm" onclick="deleteSubject(${s.id})">Del</button>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding-top:10px; border-top:1px solid var(--glass-line);" onclick="event.stopPropagation()">
+                <span style="font-size:12px; font-weight:600; color:var(--text-secondary); cursor:pointer;" onclick="openSubjectDetail(${s.id})">Open Folder &rarr;</span>
+                <div class="row-actions">
+                    <button class="icon-btn" title="Edit Subject" aria-label="Edit Subject" onclick="openSubjectModal(true, ${s.id})">${ICONS.edit}</button>
+                    <button class="icon-btn danger" title="Delete Subject" aria-label="Delete Subject" onclick="requestDeleteSubject(${s.id}, '${escapeHtml(s.title)}')">${ICONS.trash}</button>
                 </div>
             </div>
         </div>
     `).join('');
+}
+
+function trackMaterialAccess(materialId) {
+    apiJson(`/api/materials/${materialId}/access`, { method: 'POST' }).then(loadRecentMaterials).catch(() => {});
 }
 
 async function loadRecentMaterials() {
@@ -233,31 +269,29 @@ async function loadRecentMaterials() {
     try {
         const items = await apiJson('/api/recent');
         if (!items.length) {
-            container.innerHTML = `<p style="font-size:13px; color:var(--text-muted);">No recently opened materials yet.</p>`;
+            container.innerHTML = `<p style="font-size:13px; color:var(--text-muted);">No recently opened links yet.</p>`;
             return;
         }
-        container.innerHTML = items.map(m => `
-            <div class="resource-card" style="cursor:pointer;" onclick="openSubjectAndMaterial(${m.subject_id}, ${m.id})">
-                <div style="font-weight:600; font-size:13.5px;">${escapeHtml(m.title)}</div>
-                <div style="font-size:12px; color:var(--text-muted); margin-top:3px;">${escapeHtml(m.subject_title)} &bull; ${escapeHtml(m.material_type)}</div>
-            </div>
-        `).join('');
+        container.innerHTML = items.map(m => {
+            const src = detectSource(m.url, m.material_type);
+            return `
+                <div class="material-row">
+                    <div class="material-link-wrap">
+                        <span class="source-badge">${src.icon} ${src.label}</span>
+                        <a class="material-direct-link" href="${escapeHtml(m.url || '#')}" target="_blank" rel="noopener noreferrer" onclick="trackMaterialAccess(${m.id})">${escapeHtml(m.title)}</a>
+                    </div>
+                </div>
+            `;
+        }).join('');
     } catch {
         container.innerHTML = '';
     }
 }
 
-function openSubjectAndMaterial(subjectId, materialId) {
-    openSubjectDetail(subjectId);
-    openMaterialReader(materialId);
-}
-
-// --- SUBJECT DETAIL & INTERACTIVE WORD-LEVEL CONCEPT DISCOVERY ---
+// --- INSIDE SUBJECT FOLDER (DIRECT TOUCHABLE LINKS + ICON ACTIONS) ---
 
 function openSubjectDetail(subjectId) {
     activeSubjectId = subjectId;
-    activeReaderMaterialId = null;
-    document.getElementById('material-reader-card').style.display = 'none';
     switchView('subject-detail');
     renderSubjectDetail();
 }
@@ -266,218 +300,38 @@ function renderSubjectDetail() {
     const subject = subjects.find(s => s.id === activeSubjectId);
     if (!subject) return;
 
-    document.getElementById('detail-subject-code').textContent = subject.code || 'COURSE';
     document.getElementById('detail-subject-title').textContent = subject.title;
-    document.getElementById('detail-subject-desc').textContent = subject.description || 'Click any material to read or launch, and link words to multi-resource concept previews.';
+    const categories = ['Notes-Books', 'Tutorials-Links', 'Assignments-Projects', 'Others'];
 
-    const catFilter = document.getElementById('subject-cat-filter').value;
-    const mats = subject.materials.filter(m => !catFilter || m.category === catFilter);
-    const matList = document.getElementById('subject-materials-list');
+    categories.forEach(cat => {
+        const listEl = document.getElementById(`list-${cat}`);
+        if (!listEl) return;
+        const mats = (subject.materials || []).filter(m => m.category === cat);
 
-    if (!mats.length) {
-        matList.innerHTML = `<div class="empty-state"><p>No materials in this category yet. Click <strong>+ Add Material</strong> above.</p></div>`;
-    } else {
-        matList.innerHTML = mats.map(m => `
-            <div class="resource-card" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
-                <div style="min-width:0; flex:1;">
-                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                        <span class="badge badge-blue">${escapeHtml(m.material_type)}</span>
-                        <span style="font-size:12px; color:var(--text-muted);">${escapeHtml(m.category)}</span>
+        if (!mats.length) {
+            listEl.innerHTML = `<p style="font-size:13px; color:var(--text-muted); padding:6px 0;">No links added yet.</p>`;
+            return;
+        }
+
+        listEl.innerHTML = mats.map(m => {
+            const src = detectSource(m.url, m.material_type);
+            return `
+                <div class="material-row">
+                    <div class="material-link-wrap">
+                        <span class="source-badge" title="${src.label}">${src.icon} ${src.label}</span>
+                        <a class="material-direct-link" href="${escapeHtml(m.url || '#')}" target="_blank" rel="noopener noreferrer" title="Open ${escapeHtml(m.title)}" onclick="trackMaterialAccess(${m.id})">${escapeHtml(m.title)}</a>
                     </div>
-                    <div style="font-weight:600; font-size:15px; margin-top:5px;">${escapeHtml(m.title)}</div>
+                    <div class="row-actions">
+                        <button class="icon-btn" title="Edit" aria-label="Edit Material" onclick="openMaterialModal(true, ${m.id})">${ICONS.edit}</button>
+                        <button class="icon-btn danger" title="Delete" aria-label="Delete Material" onclick="requestDeleteMaterial(${m.id}, '${escapeHtml(m.title)}')">${ICONS.trash}</button>
+                    </div>
                 </div>
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <button class="btn btn-primary btn-sm" onclick="openMaterialReader(${m.id})">Open</button>
-                    <button class="btn btn-glass btn-sm" onclick="toggleBookmark('material', ${m.id})">${m.is_bookmarked ? 'Starred' : 'Bookmark'}</button>
-                    <button class="btn btn-glass btn-sm" onclick="openMaterialModal(true, ${m.id})">Edit</button>
-                    <button class="btn btn-danger btn-sm" onclick="deleteMaterial(${m.id})">Del</button>
-                </div>
-            </div>
-        `).join('');
-    }
-
-    const conList = document.getElementById('subject-concepts-list');
-    if (!subject.concepts.length) {
-        conList.innerHTML = `<p style="font-size:13px; color:var(--text-muted);">No concepts defined yet. Add a concept word to enable interactive previews.</p>`;
-    } else {
-        conList.innerHTML = subject.concepts.map(c => `
-            <div class="resource-card">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                    <strong style="color:var(--accent); cursor:pointer;" onclick="openConceptPreview(${c.id})">${escapeHtml(c.term)}</strong>
-                    <span class="badge badge-green">${c.resources.length} res</span>
-                </div>
-                <p style="font-size:12.5px; color:var(--text-secondary); margin-top:4px;">${escapeHtml(c.summary || 'Click to inspect resources')}</p>
-                <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
-                    <button class="btn btn-glass btn-sm" onclick="openConceptPreview(${c.id})">Preview</button>
-                    <button class="btn btn-glass btn-sm" onclick="openAddConceptResourceModal(${c.id})">+ Resource</button>
-                    <button class="btn btn-danger btn-sm" onclick="deleteConcept(${c.id})">Del</button>
-                </div>
-            </div>
-        `).join('');
-    }
-
-    if (activeReaderMaterialId) {
-        openMaterialReader(activeReaderMaterialId, false);
-    }
-}
-
-async function openMaterialReader(materialId, trackAccess = true) {
-    const subject = subjects.find(s => s.id === activeSubjectId);
-    if (!subject) return;
-    const material = subject.materials.find(m => m.id === materialId);
-    if (!material) return;
-
-    activeReaderMaterialId = materialId;
-    if (trackAccess) {
-        apiJson(`/api/materials/${materialId}/access`, { method: 'POST' }).then(loadRecentMaterials).catch(() => {});
-    }
-
-    const card = document.getElementById('material-reader-card');
-    card.style.display = 'block';
-    document.getElementById('reader-type-badge').textContent = material.material_type || 'Material';
-    document.getElementById('reader-title').textContent = material.title;
-
-    const extBtn = document.getElementById('reader-external-btn');
-    if (material.url) {
-        extBtn.style.display = 'inline-flex';
-        extBtn.onclick = () => window.open(material.url, '_blank', 'noopener,noreferrer');
-    } else {
-        extBtn.style.display = 'none';
-    }
-
-    const bodyEl = document.getElementById('reader-body');
-    const rawText = material.content || material.description || (material.url ? `External resource linked at: ${material.url}` : 'No study notes added for this material yet.');
-    const autoHighlight = !(currentUser && currentUser.preferences && currentUser.preferences.learning && currentUser.preferences.learning.auto_highlight_concepts === false);
-
-    if (!autoHighlight || !subject.concepts.length) {
-        bodyEl.textContent = rawText;
-        return;
-    }
-
-    // Build safe highlighted HTML from database concepts (longest terms first)
-    const tokenMap = [];
-    subject.concepts.forEach(c => {
-        const terms = [c.term, ...(c.aliases ? c.aliases.split(',').map(a => a.trim()) : [])].filter(Boolean);
-        terms.forEach(t => tokenMap.push({ term: t, conceptId: c.id }));
-    });
-    tokenMap.sort((a, b) => b.term.length - a.term.length);
-
-    const escapedText = escapeHtml(rawText);
-    if (!tokenMap.length) {
-        bodyEl.innerHTML = escapedText;
-        return;
-    }
-
-    const escapedPatterns = tokenMap.map(item => item.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-    const regex = new RegExp(`\\b(${escapedPatterns.join('|')})\\b`, 'gi');
-
-    bodyEl.innerHTML = escapedText.replace(regex, (match) => {
-        const found = tokenMap.find(item => item.term.toLowerCase() === match.toLowerCase());
-        if (!found) return match;
-        return `<span class="concept-token" role="button" tabindex="0" onclick="openConceptPreview(${found.conceptId})">${match}</span>`;
-    });
-}
-
-function closeMaterialReader() {
-    activeReaderMaterialId = null;
-    document.getElementById('material-reader-card').style.display = 'none';
-}
-
-function toEmbedVideoUrl(url) {
-    if (!url) return null;
-    const ytMatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{6,})/);
-    if (ytMatch) return `https://www.youtube.com/embed/${ytMatch[1]}`;
-    const vimeoMatch = url.match(/vimeo\.com\/(\d+)/);
-    if (vimeoMatch) return `https://player.vimeo.com/video/${vimeoMatch[1]}`;
-    return null;
-}
-
-function openConceptPreview(conceptId) {
-    let concept = null;
-    for (const s of subjects) {
-        const found = (s.concepts || []).find(c => c.id === conceptId);
-        if (found) { concept = found; break; }
-    }
-    if (!concept) return;
-
-    const panel = document.getElementById('concept-preview-panel');
-    panel.classList.toggle('floating', previewFloating);
-    panel.classList.add('open');
-
-    document.getElementById('preview-concept-term').textContent = concept.term;
-    const body = document.getElementById('preview-body');
-
-    let html = `
-        <div class="resource-card">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <strong>Overview</strong>
-                <button class="btn btn-glass btn-sm" onclick="toggleBookmark('concept', ${concept.id})">${concept.is_bookmarked ? 'Starred' : 'Bookmark'}</button>
-            </div>
-            <p style="font-size:13.5px; color:var(--text-secondary); margin-top:6px;">${escapeHtml(concept.summary || 'No summary provided.')}</p>
-        </div>
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong style="font-size:14px;">Associated Resources (${concept.resources.length})</strong>
-            <button class="btn btn-primary btn-sm" onclick="openAddConceptResourceModal(${concept.id})">+ Add Resource</button>
-        </div>
-    `;
-
-    if (!concept.resources.length) {
-        html += `<div class="empty-state" style="padding:20px;"><p>No resources attached yet. Click <strong>+ Add Resource</strong> to link notes, videos, PDFs, websites, or code.</p></div>`;
-    } else {
-        concept.resources.forEach(r => {
-            html += `<div class="resource-card">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                    <span class="badge badge-blue">${escapeHtml(r.resource_type)}</span>
-                    <button class="btn btn-danger btn-sm" onclick="deleteConceptResource(${r.id}, ${concept.id})">Remove</button>
-                </div>
-                <div style="font-weight:600; margin-top:6px;">${escapeHtml(r.title)}</div>
             `;
-
-            if (r.resource_type === 'note') {
-                html += `<p style="font-size:13.5px; color:var(--text-secondary); margin-top:6px; white-space:pre-wrap;">${escapeHtml(r.content || 'Empty note.')}</p>`;
-            } else if (r.resource_type === 'code') {
-                if (r.content) html += `<div class="code-block">${escapeHtml(r.content)}</div>`;
-                if (r.url) html += `<p style="margin-top:8px;"><a class="btn btn-glass btn-sm" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">Open GitHub / Code Link &nearr;</a></p>`;
-            } else if (r.resource_type === 'video') {
-                const embed = toEmbedVideoUrl(r.url);
-                if (embed) {
-                    html += `<iframe class="resource-embed" src="${escapeHtml(embed)}" allowfullscreen></iframe>`;
-                }
-                if (r.url) html += `<p style="margin-top:8px;"><a class="btn btn-glass btn-sm" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">Watch Externally &nearr;</a></p>`;
-            } else if (r.resource_type === 'pdf') {
-                if (r.url) {
-                    html += `<iframe class="resource-embed" src="${escapeHtml(r.url)}"></iframe>
-                             <p style="margin-top:8px; font-size:12px; color:var(--text-muted);">If preview is blocked by host, open directly:</p>
-                             <a class="btn btn-glass btn-sm" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">Open PDF / Book &nearr;</a>`;
-                } else {
-                    html += `<p style="font-size:13px; color:var(--danger); margin-top:6px;">Resource URL unavailable.</p>`;
-                }
-            } else if (r.resource_type === 'website') {
-                if (r.url) {
-                    html += `<iframe class="resource-embed" src="${escapeHtml(r.url)}" sandbox="allow-scripts allow-same-origin"></iframe>
-                             <p style="margin-top:8px; font-size:12px; color:var(--text-muted);">Some websites block embedding (X-Frame-Options). Fallback link:</p>
-                             <a class="btn btn-glass btn-sm" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">Visit Website &nearr;</a>`;
-                } else {
-                    html += `<p style="font-size:13px; color:var(--danger); margin-top:6px;">Website URL unavailable.</p>`;
-                }
-            }
-            html += `</div>`;
-        });
-    }
-
-    body.innerHTML = html;
+        }).join('');
+    });
 }
 
-function closeConceptPreview() {
-    document.getElementById('concept-preview-panel').classList.remove('open');
-}
-
-function togglePreviewFloatMode() {
-    previewFloating = !previewFloating;
-    document.getElementById('concept-preview-panel').classList.toggle('floating', previewFloating);
-}
-
-// --- CRUD MODALS FOR SUBJECTS, MATERIALS, CONCEPTS ---
+// --- SUBJECT & MATERIAL MODALS ---
 
 function openSubjectModal(isEdit = false, subjectId = null) {
     document.getElementById('subject-form').reset();
@@ -488,10 +342,8 @@ function openSubjectModal(isEdit = false, subjectId = null) {
         document.getElementById('subject-modal-title').textContent = 'Edit Subject';
         document.getElementById('edit-subject-id').value = s.id;
         document.getElementById('sub-title').value = s.title;
-        document.getElementById('sub-code').value = s.code || '';
-        document.getElementById('sub-desc').value = s.description || '';
     } else {
-        document.getElementById('subject-modal-title').textContent = 'Create Subject';
+        document.getElementById('subject-modal-title').textContent = 'New Subject';
     }
     openModal('subject-modal');
 }
@@ -499,11 +351,7 @@ function openSubjectModal(isEdit = false, subjectId = null) {
 document.getElementById('subject-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = document.getElementById('edit-subject-id').value;
-    const payload = {
-        title: document.getElementById('sub-title').value,
-        code: document.getElementById('sub-code').value,
-        description: document.getElementById('sub-desc').value,
-    };
+    const payload = { title: document.getElementById('sub-title').value };
     try {
         if (id) {
             await apiJson(`/api/subjects/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
@@ -519,16 +367,21 @@ document.getElementById('subject-form').addEventListener('submit', async (e) => 
     }
 });
 
-async function deleteSubject(id) {
-    if (!confirm('Delete this subject and all its materials & concepts?')) return;
-    try {
-        await apiJson(`/api/subjects/${id}`, { method: 'DELETE' });
-        if (activeSubjectId === id) switchView('subjects');
-        showToast('Subject deleted.');
-        await refreshSubjectsAndStats();
-    } catch (err) {
-        showToast(err.message, 'error');
-    }
+function requestDeleteSubject(id, title) {
+    openConfirmModal(
+        'Delete Subject',
+        `Are you sure you want to delete "${title}" and all its saved links?`,
+        async () => {
+            try {
+                await apiJson(`/api/subjects/${id}`, { method: 'DELETE' });
+                if (activeSubjectId === id) switchView('subjects');
+                showToast('Subject deleted.');
+                await refreshSubjectsAndStats();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+    );
 }
 
 function openMaterialModal(isEdit = false, matId = null) {
@@ -538,16 +391,13 @@ function openMaterialModal(isEdit = false, matId = null) {
         const s = subjects.find(x => x.id === activeSubjectId);
         const m = s && s.materials.find(x => x.id === matId);
         if (!m) return;
-        document.getElementById('material-modal-title').textContent = 'Edit Learning Material';
+        document.getElementById('material-modal-title').textContent = 'Edit Material Link';
         document.getElementById('edit-material-id').value = m.id;
         document.getElementById('mat-title').value = m.title;
-        document.getElementById('mat-category').value = m.category;
-        document.getElementById('mat-type').value = m.material_type || 'link';
         document.getElementById('mat-url').value = m.url || '';
-        document.getElementById('mat-content').value = m.content || '';
-        document.getElementById('mat-tags').value = m.tags || '';
+        document.getElementById('mat-category').value = m.category;
     } else {
-        document.getElementById('material-modal-title').textContent = 'Add Learning Material';
+        document.getElementById('material-modal-title').textContent = 'Add Material Link';
     }
     openModal('material-modal');
 }
@@ -555,14 +405,14 @@ function openMaterialModal(isEdit = false, matId = null) {
 document.getElementById('material-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = document.getElementById('edit-material-id').value;
+    const url = document.getElementById('mat-url').value.trim();
+    const detected = detectSource(url, '');
     const payload = {
         subject_id: activeSubjectId,
         title: document.getElementById('mat-title').value,
+        url,
         category: document.getElementById('mat-category').value,
-        material_type: document.getElementById('mat-type').value,
-        url: document.getElementById('mat-url').value,
-        content: document.getElementById('mat-content').value,
-        tags: document.getElementById('mat-tags').value,
+        material_type: detected.isVideo ? 'video' : 'link',
     };
     try {
         if (id) {
@@ -579,189 +429,53 @@ document.getElementById('material-form').addEventListener('submit', async (e) =>
     }
 });
 
-async function deleteMaterial(id) {
-    if (!confirm('Delete this learning material?')) return;
-    try {
-        await apiJson(`/api/materials/${id}`, { method: 'DELETE' });
-        if (activeReaderMaterialId === id) closeMaterialReader();
-        showToast('Material deleted.');
-        await refreshSubjectsAndStats();
-    } catch (err) {
-        showToast(err.message, 'error');
-    }
+function requestDeleteMaterial(id, title) {
+    openConfirmModal(
+        'Delete Material',
+        `Are you sure you want to remove "${title}"?`,
+        async () => {
+            try {
+                await apiJson(`/api/materials/${id}`, { method: 'DELETE' });
+                showToast('Material deleted.');
+                await refreshSubjectsAndStats();
+                await loadRecentMaterials();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+    );
 }
 
-function openConceptModal() {
-    document.getElementById('concept-form').reset();
-    document.getElementById('edit-concept-id').value = '';
-    openModal('concept-modal');
-}
-
-document.getElementById('concept-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const resTitle = document.getElementById('con-res-title').value.trim();
-    const resources = resTitle ? [{
-        resource_type: document.getElementById('con-res-type').value,
-        title: resTitle,
-        url: document.getElementById('con-res-url').value,
-        content: document.getElementById('con-res-content').value,
-    }] : [];
-
-    try {
-        await apiJson('/api/concepts', {
-            method: 'POST',
-            body: JSON.stringify({
-                subject_id: activeSubjectId,
-                term: document.getElementById('con-term').value,
-                aliases: document.getElementById('con-aliases').value,
-                summary: document.getElementById('con-summary').value,
-                resources,
-            }),
-        });
-        closeModal('concept-modal');
-        showToast('Concept saved.');
-        await refreshSubjectsAndStats();
-    } catch (err) {
-        showToast(err.message, 'error');
-    }
-});
-
-async function deleteConcept(id) {
-    if (!confirm('Delete this concept and all its attached resources?')) return;
-    try {
-        await apiJson(`/api/concepts/${id}`, { method: 'DELETE' });
-        closeConceptPreview();
-        showToast('Concept deleted.');
-        await refreshSubjectsAndStats();
-    } catch (err) {
-        showToast(err.message, 'error');
-    }
-}
-
-function openAddConceptResourceModal(conceptId) {
-    document.getElementById('concept-resource-form').reset();
-    document.getElementById('cr-concept-id').value = conceptId;
-    openModal('concept-resource-modal');
-}
-
-document.getElementById('concept-resource-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const conceptId = Number(document.getElementById('cr-concept-id').value);
-    try {
-        await apiJson(`/api/concepts/${conceptId}/resources`, {
-            method: 'POST',
-            body: JSON.stringify({
-                resource_type: document.getElementById('cr-type').value,
-                title: document.getElementById('cr-title').value,
-                url: document.getElementById('cr-url').value,
-                content: document.getElementById('cr-content').value,
-            }),
-        });
-        closeModal('concept-resource-modal');
-        showToast('Resource attached.');
-        await refreshSubjectsAndStats();
-        openConceptPreview(conceptId);
-    } catch (err) {
-        showToast(err.message, 'error');
-    }
-});
-
-async function deleteConceptResource(resourceId, conceptId) {
-    try {
-        await apiJson(`/api/concept-resources/${resourceId}`, { method: 'DELETE' });
-        showToast('Resource removed.');
-        await refreshSubjectsAndStats();
-        openConceptPreview(conceptId);
-    } catch (err) {
-        showToast(err.message, 'error');
-    }
-}
-
-// --- LIBRARY & BOOKMARKS ---
+// --- SEARCH MATERIALS ---
 
 function runGlobalSearch() {
-    const q = document.getElementById('global-search-input').value;
-    document.getElementById('lib-search').value = q;
+    document.getElementById('lib-search').value = document.getElementById('global-search-input').value;
     switchView('library');
 }
 
 async function loadLibrary() {
     const q = encodeURIComponent(document.getElementById('lib-search').value || '');
     const cat = encodeURIComponent(document.getElementById('lib-category').value || '');
-    const type = encodeURIComponent(document.getElementById('lib-type').value || '');
-    const data = await apiJson(`/api/library?q=${q}&category=${cat}&type=${type}`);
-
+    const data = await apiJson(`/api/library?q=${q}&category=${cat}`);
     const container = document.getElementById('library-results');
-    let html = '';
-    if (!data.materials.length && !data.concepts.length) {
-        container.innerHTML = `<div class="glass-card empty-state"><h3>No matching resources</h3><p>Try a different search keyword or clear filters.</p></div>`;
+
+    if (!data.materials.length) {
+        container.innerHTML = `<div class="glass-card empty-state"><h3>No matching materials</h3><p>Try another keyword or clear filters.</p></div>`;
         return;
     }
 
-    if (data.materials.length) {
-        html += `<div class="glass-card"><h3 style="margin-bottom:12px;">Materials (${data.materials.length})</h3><div style="display:flex; flex-direction:column; gap:10px;">`;
-        data.materials.forEach(m => {
-            html += `<div class="resource-card" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
-                <div><strong>${escapeHtml(m.title)}</strong><div style="font-size:12px; color:var(--text-muted);">${escapeHtml(m.subject_title)} &bull; ${escapeHtml(m.material_type)}</div></div>
-                <button class="btn btn-primary btn-sm" onclick="openSubjectAndMaterial(${m.subject_id}, ${m.id})">Open</button>
-            </div>`;
-        });
-        html += `</div></div>`;
-    }
-
-    if (data.concepts.length) {
-        html += `<div class="glass-card"><h3 style="margin-bottom:12px;">Concepts (${data.concepts.length})</h3><div style="display:flex; flex-direction:column; gap:10px;">`;
-        data.concepts.forEach(c => {
-            html += `<div class="resource-card" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
-                <div><strong style="color:var(--accent);">${escapeHtml(c.term)}</strong><div style="font-size:12px; color:var(--text-muted);">${escapeHtml(c.subject_title)} &bull; ${c.resources.length} resources</div></div>
-                <button class="btn btn-glass btn-sm" onclick="openConceptPreview(${c.id})">Preview</button>
-            </div>`;
-        });
-        html += `</div></div>`;
-    }
-    container.innerHTML = html;
-}
-
-async function toggleBookmark(kind, id) {
-    try {
-        const payload = kind === 'material' ? { material_id: id } : { concept_id: id };
-        const res = await apiJson('/api/bookmarks/toggle', { method: 'POST', body: JSON.stringify(payload) });
-        showToast(res.bookmarked ? 'Added to bookmarks.' : 'Removed from bookmarks.');
-        await refreshSubjectsAndStats();
-        if (kind === 'concept') openConceptPreview(id);
-        if (document.getElementById('view-bookmarks').classList.contains('active')) loadBookmarks();
-    } catch (err) {
-        showToast(err.message, 'error');
-    }
-}
-
-async function loadBookmarks() {
-    const data = await apiJson('/api/bookmarks');
-    const container = document.getElementById('bookmarks-container');
-    if (!data.materials.length && !data.concepts.length) {
-        container.innerHTML = `<div class="glass-card empty-state"><h3>No bookmarks yet</h3><p>Star materials or concepts while studying to save them here.</p></div>`;
-        return;
-    }
-    let html = '';
-    data.materials.forEach(m => {
-        html += `<div class="glass-card" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
-            <div><span class="badge badge-blue">Material</span> <strong style="margin-left:8px;">${escapeHtml(m.title)}</strong><div style="font-size:12px; color:var(--text-muted); margin-top:4px;">${escapeHtml(m.subject_title)}</div></div>
-            <div style="display:flex; gap:8px;">
-                <button class="btn btn-primary btn-sm" onclick="openSubjectAndMaterial(${m.subject_id}, ${m.id})">Open</button>
-                <button class="btn btn-glass btn-sm" onclick="toggleBookmark('material', ${m.id})">Remove</button>
+    container.innerHTML = data.materials.map(m => {
+        const src = detectSource(m.url, m.material_type);
+        return `
+            <div class="glass-card material-row" style="padding:14px 18px;">
+                <div class="material-link-wrap">
+                    <span class="source-badge">${src.icon} ${src.label}</span>
+                    <a class="material-direct-link" href="${escapeHtml(m.url || '#')}" target="_blank" rel="noopener noreferrer" onclick="trackMaterialAccess(${m.id})">${escapeHtml(m.title)}</a>
+                    <span style="font-size:12px; color:var(--text-muted);">&mdash; ${escapeHtml(m.subject_title)}</span>
+                </div>
             </div>
-        </div>`;
-    });
-    data.concepts.forEach(c => {
-        html += `<div class="glass-card" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
-            <div><span class="badge badge-green">Concept</span> <strong style="margin-left:8px;">${escapeHtml(c.term)}</strong><div style="font-size:12px; color:var(--text-muted); margin-top:4px;">${escapeHtml(c.subject_title)}</div></div>
-            <div style="display:flex; gap:8px;">
-                <button class="btn btn-glass btn-sm" onclick="openConceptPreview(${c.id})">Preview</button>
-                <button class="btn btn-glass btn-sm" onclick="toggleBookmark('concept', ${c.id})">Remove</button>
-            </div>
-        </div>`;
-    });
-    container.innerHTML = html;
+        `;
+    }).join('');
 }
 
 // --- PROFILE & ACCOUNT SECURITY ---
@@ -774,7 +488,6 @@ async function loadProfile() {
     document.getElementById('prof-middle-name').value = u.middle_name || '';
     document.getElementById('prof-last-name').value = u.last_name || '';
     document.getElementById('prof-country').value = u.country || '';
-    document.getElementById('prof-avatar-url').value = u.avatar_url || '';
     document.getElementById('prof-bio').value = u.bio || '';
 
     document.getElementById('prof-university').value = u.university || '';
@@ -799,7 +512,6 @@ document.getElementById('profile-personal-form').addEventListener('submit', asyn
                 middle_name: document.getElementById('prof-middle-name').value,
                 last_name: document.getElementById('prof-last-name').value,
                 country: document.getElementById('prof-country').value,
-                avatar_url: document.getElementById('prof-avatar-url').value,
                 bio: document.getElementById('prof-bio').value,
             }),
         });
@@ -881,16 +593,25 @@ document.getElementById('confirm-email-change-form').addEventListener('submit', 
     }
 });
 
-async function handleSelfDeleteAccount() {
+function handleSelfDeleteAccount() {
     const password = document.getElementById('delete-acct-password').value;
-    if (!password) { showToast('Enter your password to confirm account deletion.', 'error'); return; }
-    if (!confirm('Permanently delete your account and all subjects? This cannot be undone.')) return;
-    try {
-        await apiJson('/api/profile/delete-account', { method: 'POST', body: JSON.stringify({ password }) });
-        window.location.href = '/';
-    } catch (err) {
-        showToast(err.message, 'error');
+    if (!password) {
+        showToast('Enter your password to confirm deletion.', 'error');
+        return;
     }
+    openConfirmModal(
+        'Delete Account',
+        'Permanently delete your account and all your saved subjects and links? This cannot be undone.',
+        async () => {
+            try {
+                await apiJson('/api/profile/delete-account', { method: 'POST', body: JSON.stringify({ password }) });
+                window.location.href = '/';
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        },
+        'Delete Account'
+    );
 }
 
 // --- SUPPORT ---
@@ -925,7 +646,7 @@ async function loadMySupport() {
         <div class="resource-card">
             <div style="display:flex; justify-content:space-between; align-items:center;">
                 <strong>#${t.id}: ${escapeHtml(t.subject)}</strong>
-                <span class="badge badge-blue">${escapeHtml(t.status)}</span>
+                <span class="badge">${escapeHtml(t.status)}</span>
             </div>
             <p style="font-size:13px; color:var(--text-secondary); margin-top:6px;">${escapeHtml(t.description)}</p>
             ${t.messages.slice(1).map(m => `<div style="margin-top:8px; padding:8px; border-radius:8px; background:var(--glass); font-size:12.5px;"><strong>${escapeHtml(m.sender_name)} (${m.sender_role}):</strong> ${escapeHtml(m.message)}</div>`).join('')}
@@ -957,7 +678,7 @@ async function loadAdminOverview() {
     document.getElementById('admin-recent-users').innerHTML = data.recent_registrations.map(u => `
         <div style="padding:8px 0; border-bottom:1px solid var(--glass-line); display:flex; justify-content:space-between; font-size:13px;">
             <span><strong>${escapeHtml(u.fullname)}</strong> (${escapeHtml(u.email)})</span>
-            <span class="badge ${u.is_verified ? 'badge-green' : 'badge-amber'}">${u.is_verified ? 'Verified' : 'Unverified'}</span>
+            <span class="badge">${u.is_verified ? 'Verified' : 'Unverified'}</span>
         </div>
     `).join('');
     document.getElementById('admin-recent-logs').innerHTML = data.recent_activity.map(l => `
@@ -979,20 +700,20 @@ async function loadAdminUsers() {
         <tr>
             <td><strong>${escapeHtml(u.fullname)}</strong></td>
             <td>${escapeHtml(u.email)}</td>
-            <td><span class="badge badge-blue">${escapeHtml(u.role)}</span></td>
-            <td><span class="badge ${u.status === 'active' ? 'badge-green' : 'badge-red'}">${escapeHtml(u.status)}</span></td>
+            <td><span class="badge">${escapeHtml(u.role)}</span></td>
+            <td><span class="badge ${u.status === 'active' ? '' : 'badge-red'}">${escapeHtml(u.status)}</span></td>
             <td>${u.is_verified ? 'Yes' : 'No'}</td>
             <td style="display:flex; gap:5px; flex-wrap:wrap;">
                 <button class="btn btn-glass btn-sm" onclick="viewAdminUserDetail(${u.id})">View</button>
                 ${!u.is_verified ? `<button class="btn btn-glass btn-sm" onclick="adminResendVerif(${u.id})">Resend OTP</button>` : ''}
                 <button class="btn btn-glass btn-sm" onclick="adminInitiateReset(${u.id})">Send Reset</button>
                 ${u.status === 'active'
-                    ? `<button class="btn btn-danger btn-sm" onclick="adminSuspendUser(${u.id})">Suspend</button>`
+                    ? `<button class="btn btn-danger btn-sm" onclick="adminSuspendUser(${u.id}, '${escapeHtml(u.email)}')">Suspend</button>`
                     : `<button class="btn btn-primary btn-sm" onclick="adminReactivateUser(${u.id})">Reactivate</button>`}
                 ${myRole === 'SUPER_ADMIN' && u.role !== 'SUPER_ADMIN'
                     ? `<button class="btn btn-glass btn-sm" onclick="adminToggleRole(${u.id}, '${u.role === 'ADMIN' ? 'USER' : 'ADMIN'}')">${u.role === 'ADMIN' ? 'Demote' : 'Make Admin'}</button>`
                     : ''}
-                <button class="btn btn-danger btn-sm" onclick="adminDeleteUser(${u.id}, '${escapeHtml(u.email)}')">Del</button>
+                <button class="icon-btn danger" title="Delete User" aria-label="Delete User" onclick="adminDeleteUser(${u.id}, '${escapeHtml(u.email)}')">${ICONS.trash}</button>
             </td>
         </tr>
     `).join('');
@@ -1003,7 +724,6 @@ async function viewAdminUserDetail(userId) {
     document.getElementById('admin-user-detail-body').innerHTML = `
         <p><strong>Name:</strong> ${escapeHtml(u.fullname)} &bull; <strong>Email:</strong> ${escapeHtml(u.email)}</p>
         <p style="margin-top:6px;"><strong>Role:</strong> ${escapeHtml(u.role)} &bull; <strong>Status:</strong> ${escapeHtml(u.status)} &bull; <strong>Subjects:</strong> ${u.subjects_count}</p>
-        <p style="margin-top:6px;"><strong>University:</strong> ${escapeHtml(u.university || '—')} &bull; <strong>Programme:</strong> ${escapeHtml(u.programme || '—')}</p>
         <h4 style="margin:14px 0 8px;">Recent Account Activity</h4>
         ${(u.activity || []).map(a => `<div style="font-size:12.5px; padding:6px 0; border-bottom:1px solid var(--glass-line);"><strong>${escapeHtml(a.event_type)}</strong>: ${escapeHtml(a.details || '')}</div>`).join('') || '<p style="font-size:13px; color:var(--text-muted);">No recorded activity.</p>'}
     `;
@@ -1018,10 +738,19 @@ async function adminInitiateReset(id) {
     try { const r = await apiJson(`/api/admin/users/${id}/initiate-reset`, { method: 'POST' }); showToast(r.message); }
     catch (e) { showToast(e.message, 'error'); }
 }
-async function adminSuspendUser(id) {
-    const reason = prompt('Reason for suspension:', 'Policy violation') || 'Administrative action';
-    try { const r = await apiJson(`/api/admin/users/${id}/suspend`, { method: 'POST', body: JSON.stringify({ reason }) }); showToast(r.message); loadAdminUsers(); }
-    catch (e) { showToast(e.message, 'error'); }
+function adminSuspendUser(id, email) {
+    openConfirmModal(
+        'Suspend Account',
+        `Suspend ${email}? They will not be able to sign in until reactivated.`,
+        async () => {
+            try {
+                const r = await apiJson(`/api/admin/users/${id}/suspend`, { method: 'POST', body: JSON.stringify({ reason: 'Administrative action' }) });
+                showToast(r.message);
+                loadAdminUsers();
+            } catch (e) { showToast(e.message, 'error'); }
+        },
+        'Suspend'
+    );
 }
 async function adminReactivateUser(id) {
     try { const r = await apiJson(`/api/admin/users/${id}/reactivate`, { method: 'POST' }); showToast(r.message); loadAdminUsers(); }
@@ -1031,10 +760,18 @@ async function adminToggleRole(id, role) {
     try { const r = await apiJson(`/api/admin/users/${id}/role`, { method: 'POST', body: JSON.stringify({ role }) }); showToast(r.message); loadAdminUsers(); }
     catch (e) { showToast(e.message, 'error'); }
 }
-async function adminDeleteUser(id, email) {
-    if (!confirm(`Permanently delete ${email}? This action is audited.`)) return;
-    try { const r = await apiJson(`/api/admin/users/${id}`, { method: 'DELETE' }); showToast(r.message); loadAdminUsers(); }
-    catch (e) { showToast(e.message, 'error'); }
+function adminDeleteUser(id, email) {
+    openConfirmModal(
+        'Delete User Account',
+        `Permanently delete ${email}? This action is recorded in the audit log.`,
+        async () => {
+            try {
+                const r = await apiJson(`/api/admin/users/${id}`, { method: 'DELETE' });
+                showToast(r.message);
+                loadAdminUsers();
+            } catch (e) { showToast(e.message, 'error'); }
+        }
+    );
 }
 
 function openCreateAdminModal() { openModal('create-admin-modal'); }
@@ -1074,7 +811,7 @@ async function loadAdminSupport() {
         <div class="glass-card">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div><strong>#${t.id}: ${escapeHtml(t.subject)}</strong> <span style="font-size:12.5px; color:var(--text-muted);">by ${escapeHtml(t.name)} (${escapeHtml(t.email)})</span></div>
-                <span class="badge badge-blue">${escapeHtml(t.status)}</span>
+                <span class="badge">${escapeHtml(t.status)}</span>
             </div>
             <p style="font-size:13.5px; margin-top:8px; color:var(--text-secondary);">${escapeHtml(t.description)}</p>
             <div style="margin-top:10px; display:flex; flex-direction:column; gap:6px;">
@@ -1114,7 +851,7 @@ async function loadAdminAuditLogs() {
     document.getElementById('admin-audit-tbody').innerHTML = logs.map(l => `
         <tr>
             <td>${l.created_at ? new Date(l.created_at).toLocaleString() : ''}</td>
-            <td><span class="badge badge-blue">${escapeHtml(l.event_type)}</span></td>
+            <td><span class="badge">${escapeHtml(l.event_type)}</span></td>
             <td>${escapeHtml(l.actor_email || 'system')}</td>
             <td>${escapeHtml(l.target_email || '—')}</td>
             <td>${escapeHtml(l.details || '')}</td>

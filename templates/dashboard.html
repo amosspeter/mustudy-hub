@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MUSTudy Hub — Academic Learning Workspace</title>
+    <title>MUSTudy Hub — Personal Material Organizer</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -36,16 +36,12 @@
                         <span class="nav-label">Dashboard</span>
                     </button>
                     <button class="nav-item" data-view="subjects" onclick="switchView('subjects')">
-                        <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                        <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
                         <span class="nav-label">Subjects</span>
                     </button>
                     <button class="nav-item" data-view="library" onclick="switchView('library')">
                         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                        <span class="nav-label">Learning Library</span>
-                    </button>
-                    <button class="nav-item" data-view="bookmarks" onclick="switchView('bookmarks')">
-                        <svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
-                        <span class="nav-label">Bookmarks</span>
+                        <span class="nav-label">Search Materials</span>
                     </button>
                 </div>
             </div>
@@ -58,7 +54,7 @@
                 <div class="nav-group-items">
                     <button class="nav-item" data-view="profile" onclick="switchView('profile')">
                         <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                        <span class="nav-label">User Profile</span>
+                        <span class="nav-label">Profile</span>
                     </button>
                     <button class="nav-item" data-view="settings" onclick="switchView('settings')">
                         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
@@ -108,7 +104,7 @@
                 </button>
                 <div class="topbar-search">
                     <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                    <input type="text" id="global-search-input" placeholder="Search subjects, materials, concepts..." onkeydown="if(event.key==='Enter'){runGlobalSearch()}">
+                    <input type="text" id="global-search-input" placeholder="Search subjects or material links..." onkeydown="if(event.key==='Enter'){runGlobalSearch()}">
                 </div>
             </div>
             <div class="topbar-actions">
@@ -122,28 +118,15 @@
             <section id="view-dashboard" class="view-section active">
                 <div class="page-header">
                     <div>
-                        <h1 class="page-title">Welcome back, <span id="dash-first-name">{{ current_user.fullname.split()[0] }}</span></h1>
-                        <p class="page-subtitle">Your unified academic hub for subjects, interactive lecture notes, concept previews, and bookmarked study resources.</p>
+                        <h1 class="page-title">Hello, <span id="dash-first-name">{{ current_user.fullname.split()[0] }}</span></h1>
+                        <p class="page-subtitle">Organize your Google Drive notes, YouTube videos, GitHub projects, and web links into clean subject folders.</p>
                     </div>
                 </div>
 
                 <div class="stats-grid">
                     <div class="glass-card stat-card"><div class="stat-label">Subjects</div><div class="stat-value" id="stat-subjects">0</div></div>
-                    <div class="glass-card stat-card"><div class="stat-label">Learning Materials</div><div class="stat-value" id="stat-materials">0</div></div>
-                    <div class="glass-card stat-card"><div class="stat-label">Linked Concepts</div><div class="stat-value" id="stat-concepts">0</div></div>
-                    <div class="glass-card stat-card"><div class="stat-label">Bookmarks</div><div class="stat-value" id="stat-bookmarks">0</div></div>
-                </div>
-
-                <div class="glass-card" id="onboarding-banner" style="margin-bottom: 22px; display:none;">
-                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:14px;">
-                        <div>
-                            <h3 style="margin-bottom:6px;">Quick Onboarding Guide</h3>
-                            <p style="font-size:13.5px; color:var(--text-secondary); line-height:1.55;">
-                                1. Create a <strong>Subject</strong> folder &rarr; 2. Add <strong>Materials</strong> (lecture notes, PDFs, videos, websites, code) &rarr; 3. Define <strong>Concepts</strong> and attach multiple resources &rarr; 4. Click highlighted words inside notes to open instant contextual previews.
-                            </p>
-                        </div>
-                        <button class="btn btn-glass btn-sm" onclick="dismissOnboarding()">Dismiss</button>
-                    </div>
+                    <div class="glass-card stat-card"><div class="stat-label">Saved Links</div><div class="stat-value" id="stat-materials">0</div></div>
+                    <div class="glass-card stat-card"><div class="stat-label">Videos</div><div class="stat-value" id="stat-videos">0</div></div>
                 </div>
 
                 <div style="display:grid; grid-template-columns: 2fr 1fr; gap:20px; align-items:start;" class="dash-split">
@@ -155,7 +138,7 @@
                         <div id="dash-subjects-grid" class="subjects-grid"></div>
                     </div>
                     <div class="glass-card">
-                        <h3 style="font-size:16px; margin-bottom:12px;">Recently Accessed</h3>
+                        <h3 style="font-size:16px; margin-bottom:12px;">Recently Opened</h3>
                         <div id="recent-materials-list" style="display:flex; flex-direction:column; gap:10px;"></div>
                     </div>
                 </div>
@@ -165,88 +148,60 @@
             <section id="view-subjects" class="view-section">
                 <div class="page-header">
                     <div>
-                        <h1 class="page-title">Subjects &amp; Courses</h1>
-                        <p class="page-subtitle">Organize your academic courses into dedicated folders with structured materials and interactive concept networks.</p>
+                        <h1 class="page-title">Subjects</h1>
+                        <p class="page-subtitle">Create subject folders to organize your personal links and materials for instant access.</p>
                     </div>
-                    <button class="btn btn-primary" onclick="openSubjectModal(false)">+ Create Subject</button>
+                    <button class="btn btn-primary" onclick="openSubjectModal(false)">+ New Subject</button>
                 </div>
                 <div id="subjects-grid" class="subjects-grid"></div>
             </section>
 
-            <!-- VIEW 2B: INSIDE SUBJECT FOLDER & INTERACTIVE READER -->
+            <!-- VIEW 2B: INSIDE SUBJECT FOLDER -->
             <section id="view-subject-detail" class="view-section">
                 <button class="btn btn-glass btn-sm" onclick="switchView('subjects')" style="margin-bottom:14px;">&larr; Back to Subjects</button>
                 <div class="page-header">
-                    <div>
-                        <span class="subject-badge" id="detail-subject-code">COURSE</span>
-                        <h1 class="page-title" id="detail-subject-title" style="margin-top:6px;">Subject Title</h1>
-                        <p class="page-subtitle" id="detail-subject-desc"></p>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <h1 class="page-title" id="detail-subject-title">Subject</h1>
+                        <button class="icon-btn" onclick="openSubjectModal(true, activeSubjectId)" title="Edit Subject" aria-label="Edit Subject">
+                            <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                        </button>
                     </div>
-                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                        <button class="btn btn-glass" onclick="openSubjectModal(true, activeSubjectId)">Edit Subject</button>
-                        <button class="btn btn-glass" onclick="openConceptModal()">+ Add Concept</button>
-                        <button class="btn btn-primary" onclick="openMaterialModal()">+ Add Material</button>
-                    </div>
+                    <button class="btn btn-primary" onclick="openMaterialModal(false)">+ Add Material</button>
                 </div>
 
-                <!-- Interactive Material Reader -->
-                <div class="glass-card" id="material-reader-card" style="margin-bottom:22px; display:none;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap;">
-                        <div>
-                            <span class="badge badge-blue" id="reader-type-badge">Lecture Note</span>
-                            <h2 id="reader-title" style="margin-top:6px; font-size:20px;"></h2>
-                        </div>
-                        <div style="display:flex; gap:8px;">
-                            <button class="btn btn-glass btn-sm" id="reader-external-btn" style="display:none;">Open External Link</button>
-                            <button class="btn btn-glass btn-sm" onclick="closeMaterialReader()">Close Reader</button>
-                        </div>
+                <section class="categories-grid">
+                    <div class="glass-card category-box">
+                        <h3>Notes &amp; Books</h3>
+                        <div class="materials-list" id="list-Notes-Books"></div>
                     </div>
-                    <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">
-                        Tip: Click any highlighted concept word below to open its linked notes, videos, PDFs, websites, or code snippets.
-                    </p>
-                    <div id="reader-body" class="reader-content glass-card" style="background:var(--glass-subtle);"></div>
-                </div>
-
-                <!-- Materials & Concepts Tabs -->
-                <div style="display:grid; grid-template-columns: 2fr 1fr; gap:20px; align-items:start;">
-                    <div class="glass-card">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
-                            <h3 style="font-size:17px;">Organized Materials</h3>
-                            <select id="subject-cat-filter" onchange="renderSubjectDetail()" style="padding:7px 12px; border-radius:10px; border:1px solid var(--glass-line); background:var(--glass-subtle); color:var(--text-primary);">
-                                <option value="">All Categories</option>
-                                <option value="Notes-Books">Notes &amp; Books</option>
-                                <option value="Tutorials-Links">Tutorials &amp; Web Links</option>
-                                <option value="Assignments-Projects">Assignments &amp; Projects</option>
-                                <option value="Others">Others / Supplementary</option>
-                            </select>
-                        </div>
-                        <div id="subject-materials-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+                    <div class="glass-card category-box">
+                        <h3>Tutorials &amp; Web Links</h3>
+                        <div class="materials-list" id="list-Tutorials-Links"></div>
                     </div>
-
-                    <div class="glass-card">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-                            <h3 style="font-size:17px;">Concept Knowledge Graph</h3>
-                            <button class="btn btn-glass btn-sm" onclick="openConceptModal()">+ New</button>
-                        </div>
-                        <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">Concepts defined here automatically highlight inside this subject's study notes.</p>
-                        <div id="subject-concepts-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+                    <div class="glass-card category-box">
+                        <h3>Assignments &amp; Projects</h3>
+                        <div class="materials-list" id="list-Assignments-Projects"></div>
                     </div>
-                </div>
+                    <div class="glass-card category-box">
+                        <h3>Others / Personal</h3>
+                        <div class="materials-list" id="list-Others"></div>
+                    </div>
+                </section>
             </section>
 
-            <!-- VIEW 3: LEARNING LIBRARY -->
+            <!-- VIEW 3: SEARCH MATERIALS -->
             <section id="view-library" class="view-section">
                 <div class="page-header">
                     <div>
-                        <h1 class="page-title">Learning Library</h1>
-                        <p class="page-subtitle">Unified search and filtering across all your subjects, study materials, and interactive concepts.</p>
+                        <h1 class="page-title">Search Materials</h1>
+                        <p class="page-subtitle">Quickly find any saved link across all your subjects.</p>
                     </div>
                 </div>
                 <div class="glass-card" style="margin-bottom:20px;">
                     <div class="form-grid">
                         <div class="field" style="margin:0;">
-                            <label>Search Query</label>
-                            <input type="text" id="lib-search" placeholder="Search titles, tags, notes, concepts..." oninput="loadLibrary()">
+                            <label>Search</label>
+                            <input type="text" id="lib-search" placeholder="Search material title or subject..." oninput="loadLibrary()">
                         </div>
                         <div class="field" style="margin:0;">
                             <label>Category</label>
@@ -255,82 +210,53 @@
                                 <option value="Notes-Books">Notes &amp; Books</option>
                                 <option value="Tutorials-Links">Tutorials &amp; Web Links</option>
                                 <option value="Assignments-Projects">Assignments &amp; Projects</option>
-                                <option value="Others">Others / Supplementary</option>
-                            </select>
-                        </div>
-                        <div class="field" style="margin:0;">
-                            <label>Material Type</label>
-                            <select id="lib-type" onchange="loadLibrary()">
-                                <option value="">All Types</option>
-                                <option value="lecture_note">Lecture Note</option>
-                                <option value="pdf">PDF Document</option>
-                                <option value="book">Book</option>
-                                <option value="website">Website</option>
-                                <option value="video">Video</option>
-                                <option value="assignment">Assignment</option>
-                                <option value="code">Programming / GitHub</option>
-                                <option value="lesson">Supplementary Lesson</option>
+                                <option value="Others">Others / Personal</option>
                             </select>
                         </div>
                     </div>
                 </div>
-                <div id="library-results" style="display:flex; flex-direction:column; gap:14px;"></div>
+                <div id="library-results" style="display:flex; flex-direction:column; gap:10px;"></div>
             </section>
 
-            <!-- VIEW 4: BOOKMARKS -->
-            <section id="view-bookmarks" class="view-section">
-                <div class="page-header">
-                    <div>
-                        <h1 class="page-title">Bookmarks</h1>
-                        <p class="page-subtitle">Quick access to your starred materials and key academic concepts.</p>
-                    </div>
-                </div>
-                <div id="bookmarks-container" style="display:flex; flex-direction:column; gap:16px;"></div>
-            </section>
-
-            <!-- VIEW 5: USER PROFILE (3-PART CENTER) -->
+            <!-- VIEW 4: USER PROFILE -->
             <section id="view-profile" class="view-section">
                 <div class="page-header">
                     <div>
-                        <h1 class="page-title">Personal Information Center</h1>
-                        <p class="page-subtitle">Manage your personal identity, academic details, and account security settings.</p>
+                        <h1 class="page-title">Profile</h1>
+                        <p class="page-subtitle">Manage your personal details, optional background info, and account security.</p>
                     </div>
                 </div>
 
                 <div style="display:grid; gap:20px;">
-                    <!-- Section 1: Personal Profile -->
                     <form id="profile-personal-form" class="glass-card">
-                        <h2 style="font-size:18px; margin-bottom:14px;">1. Personal Profile</h2>
+                        <h2 style="font-size:18px; margin-bottom:14px;">Personal Profile</h2>
                         <div class="form-grid">
                             <div class="field"><label>First Name</label><input type="text" id="prof-first-name" required></div>
                             <div class="field"><label>Middle Name (Optional)</label><input type="text" id="prof-middle-name"></div>
                             <div class="field"><label>Last Name</label><input type="text" id="prof-last-name" required></div>
                             <div class="field"><label>Country (Optional)</label><input type="text" id="prof-country" placeholder="Tanzania"></div>
                         </div>
-                        <div class="field"><label>Profile Picture URL (Optional)</label><input type="url" id="prof-avatar-url" placeholder="https://..."></div>
-                        <div class="field"><label>Biography</label><textarea id="prof-bio" rows="3" placeholder="Tell us about your academic journey..."></textarea></div>
-                        <button type="submit" class="btn btn-primary">Save Personal Profile</button>
+                        <div class="field"><label>Bio (Optional)</label><textarea id="prof-bio" rows="2" placeholder="A short note about yourself..."></textarea></div>
+                        <button type="submit" class="btn btn-primary">Save Personal Info</button>
                     </form>
 
-                    <!-- Section 2: Academic Profile -->
                     <form id="profile-academic-form" class="glass-card">
-                        <h2 style="font-size:18px; margin-bottom:14px;">2. Academic Profile</h2>
+                        <h2 style="font-size:18px; margin-bottom:14px;">Organization / Study Info (Optional)</h2>
                         <div class="form-grid">
-                            <div class="field"><label>University / Institution</label><input type="text" id="prof-university" placeholder="Mbeya University of Science and Technology"></div>
-                            <div class="field"><label>Faculty / Department</label><input type="text" id="prof-faculty" placeholder="Computer Science & Engineering"></div>
-                            <div class="field"><label>Academic Programme</label><input type="text" id="prof-programme" placeholder="BSc. Computer Engineering"></div>
-                            <div class="field"><label>Current Year of Study</label><input type="text" id="prof-year" placeholder="Year 3"></div>
+                            <div class="field"><label>Organization / Institution</label><input type="text" id="prof-university" placeholder="University, Company, or Self-Directed"></div>
+                            <div class="field"><label>Department / Field</label><input type="text" id="prof-faculty" placeholder="Engineering, Business, Design..."></div>
+                            <div class="field"><label>Role / Programme</label><input type="text" id="prof-programme" placeholder="Developer, Researcher, Student..."></div>
+                            <div class="field"><label>Level / Year</label><input type="text" id="prof-year" placeholder="Optional"></div>
                         </div>
-                        <div class="field"><label>Academic Interests</label><input type="text" id="prof-interests" placeholder="Distributed Systems, Machine Learning, Cybersecurity"></div>
-                        <button type="submit" class="btn btn-primary">Save Academic Profile</button>
+                        <div class="field"><label>Interests</label><input type="text" id="prof-interests" placeholder="Topics you organize"></div>
+                        <button type="submit" class="btn btn-primary">Save Details</button>
                     </form>
 
-                    <!-- Section 3: Account & Security -->
                     <div class="glass-card">
-                        <h2 style="font-size:18px; margin-bottom:14px;">3. Account &amp; Security</h2>
+                        <h2 style="font-size:18px; margin-bottom:14px;">Account &amp; Security</h2>
                         <div class="form-grid" style="margin-bottom:18px;">
-                            <div><strong>Email:</strong> <span id="prof-email"></span> <span class="badge badge-green" id="prof-verified-badge">Verified</span></div>
-                            <div><strong>Role:</strong> <span class="badge badge-blue" id="prof-role"></span></div>
+                            <div><strong>Email:</strong> <span id="prof-email"></span> <span class="badge" id="prof-verified-badge">Verified</span></div>
+                            <div><strong>Role:</strong> <span class="badge" id="prof-role"></span></div>
                             <div><strong>Member Since:</strong> <span id="prof-created-at"></span></div>
                             <div><strong>Last Login:</strong> <span id="prof-last-login"></span></div>
                         </div>
@@ -359,9 +285,9 @@
                         </div>
 
                         <div style="margin-top:18px; padding-top:16px; border-top:1px solid var(--glass-line);">
-                            <h3 style="font-size:15px; color:var(--danger); margin-bottom:8px;">Danger Zone — Delete Account</h3>
+                            <h3 style="font-size:15px; color:var(--danger); margin-bottom:8px;">Delete Account</h3>
                             <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                                <input type="password" id="delete-acct-password" placeholder="Enter password to confirm deletion" style="max-width:280px; padding:9px 12px; border-radius:10px; border:1px solid var(--glass-line); background:var(--glass-subtle); color:var(--text-primary);">
+                                <input type="password" id="delete-acct-password" placeholder="Enter password to confirm" style="max-width:260px; padding:9px 12px; border-radius:10px; border:1px solid var(--glass-line); background:var(--glass-subtle); color:var(--text-primary);">
                                 <button type="button" class="btn btn-danger btn-sm" onclick="handleSelfDeleteAccount()">Delete My Account</button>
                             </div>
                         </div>
@@ -369,127 +295,91 @@
                 </div>
             </section>
 
-            <!-- VIEW 6: EXPANDABLE SETTINGS CENTER -->
+            <!-- VIEW 5: WELL-ORGANIZED INTERNAL TAB SETTINGS -->
             <section id="view-settings" class="view-section">
                 <div class="page-header">
                     <div>
-                        <h1 class="page-title">Settings Center</h1>
-                        <p class="page-subtitle">Expand each category below to customize appearance, learning behavior, notifications, and privacy.</p>
+                        <h1 class="page-title">Settings</h1>
+                        <p class="page-subtitle">Clean, organized preferences for appearance, privacy, notifications, and account.</p>
                     </div>
                 </div>
 
-                <div class="glass-card accordion-item open">
-                    <button class="accordion-trigger" onclick="this.parentElement.classList.toggle('open')">
-                        <span>Appearance &amp; Personalization</span><span>&#9662;</span>
-                    </button>
-                    <div class="accordion-body">
-                        <div class="form-grid">
-                            <div class="field">
-                                <label>Color Theme</label>
-                                <select id="set-theme" onchange="savePreferences()">
-                                    <option value="light">Light Glass</option>
-                                    <option value="dark">Dark Glass</option>
-                                </select>
-                            </div>
-                            <div class="field">
-                                <label>Motion &amp; Animations</label>
-                                <select id="set-reduce-motion" onchange="savePreferences()">
-                                    <option value="false">Smooth Liquid Animations</option>
-                                    <option value="true">Reduced Motion</option>
-                                </select>
-                            </div>
-                            <div class="field">
-                                <label>Interface Density</label>
-                                <select id="set-compact" onchange="savePreferences()">
-                                    <option value="false">Comfortable</option>
-                                    <option value="true">Compact</option>
-                                </select>
-                            </div>
+                <div class="settings-tabs">
+                    <button class="settings-tab-btn active" onclick="switchSettingsTab('appearance', this)">Appearance</button>
+                    <button class="settings-tab-btn" onclick="switchSettingsTab('privacy', this)">Privacy</button>
+                    <button class="settings-tab-btn" onclick="switchSettingsTab('notifications', this)">Notifications</button>
+                    <button class="settings-tab-btn" onclick="switchSettingsTab('account', this)">Account</button>
+                    <button class="settings-tab-btn" onclick="switchSettingsTab('about', this)">About</button>
+                </div>
+
+                <div id="settings-pane-appearance" class="glass-card settings-pane active">
+                    <h3 style="margin-bottom:14px;">Appearance &amp; Display</h3>
+                    <div class="form-grid">
+                        <div class="field">
+                            <label>Theme</label>
+                            <select id="set-theme" onchange="savePreferences()">
+                                <option value="light">Light Glass (White &amp; Black)</option>
+                                <option value="dark">Dark Glass (Black &amp; White)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Animations</label>
+                            <select id="set-reduce-motion" onchange="savePreferences()">
+                                <option value="false">Smooth Transitions</option>
+                                <option value="true">Reduced Motion</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Layout Density</label>
+                            <select id="set-compact" onchange="savePreferences()">
+                                <option value="false">Comfortable</option>
+                                <option value="true">Compact</option>
+                            </select>
                         </div>
                     </div>
                 </div>
 
-                <div class="glass-card accordion-item">
-                    <button class="accordion-trigger" onclick="this.parentElement.classList.toggle('open')">
-                        <span>Learning Preferences</span><span>&#9662;</span>
-                    </button>
-                    <div class="accordion-body">
-                        <div class="form-grid">
-                            <div class="field">
-                                <label>Contextual Concept Preview Style</label>
-                                <select id="set-preview-mode" onchange="savePreferences()">
-                                    <option value="side_panel">Desktop Side Panel</option>
-                                    <option value="floating">Floating Contextual Window</option>
-                                </select>
-                            </div>
-                            <div class="field">
-                                <label>Word-Level Concept Highlighting</label>
-                                <select id="set-auto-highlight" onchange="savePreferences()">
-                                    <option value="true">Enabled in Lecture Notes</option>
-                                    <option value="false">Disabled</option>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
+                <div id="settings-pane-privacy" class="glass-card settings-pane">
+                    <h3 style="margin-bottom:14px;">Privacy Controls</h3>
+                    <label style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
+                        <input type="checkbox" id="set-priv-recent" onchange="savePreferences()"> Track recently opened links on Dashboard
+                    </label>
+                    <label style="display:flex; align-items:center; gap:10px;">
+                        <input type="checkbox" id="set-priv-academic" onchange="savePreferences()"> Show optional organization/study details on profile
+                    </label>
                 </div>
 
-                <div class="glass-card accordion-item">
-                    <button class="accordion-trigger" onclick="this.parentElement.classList.toggle('open')">
-                        <span>Notification Preferences</span><span>&#9662;</span>
-                    </button>
-                    <div class="accordion-body">
-                        <label style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
-                            <input type="checkbox" id="set-notif-security" onchange="savePreferences()"> Email me security &amp; password alerts
-                        </label>
-                        <label style="display:flex; align-items:center; gap:10px;">
-                            <input type="checkbox" id="set-notif-support" onchange="savePreferences()"> Email me support ticket updates
-                        </label>
-                    </div>
+                <div id="settings-pane-notifications" class="glass-card settings-pane">
+                    <h3 style="margin-bottom:14px;">Notification Preferences</h3>
+                    <label style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
+                        <input type="checkbox" id="set-notif-security" onchange="savePreferences()"> Security &amp; password reset alerts
+                    </label>
+                    <label style="display:flex; align-items:center; gap:10px;">
+                        <input type="checkbox" id="set-notif-support" onchange="savePreferences()"> Support ticket updates
+                    </label>
                 </div>
 
-                <div class="glass-card accordion-item">
-                    <button class="accordion-trigger" onclick="this.parentElement.classList.toggle('open')">
-                        <span>Privacy Controls</span><span>&#9662;</span>
-                    </button>
-                    <div class="accordion-body">
-                        <label style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
-                            <input type="checkbox" id="set-priv-recent" onchange="savePreferences()"> Track recently accessed study materials
-                        </label>
-                        <label style="display:flex; align-items:center; gap:10px;">
-                            <input type="checkbox" id="set-priv-academic" onchange="savePreferences()"> Show academic profile details
-                        </label>
-                    </div>
+                <div id="settings-pane-account" class="glass-card settings-pane">
+                    <h3 style="margin-bottom:10px;">Account &amp; Security</h3>
+                    <p style="font-size:13.5px; color:var(--text-secondary); margin-bottom:14px;">Manage your password, email address, or account deletion inside Profile.</p>
+                    <button class="btn btn-primary btn-sm" onclick="switchView('profile')">Open Profile &amp; Security</button>
                 </div>
 
-                <div class="glass-card accordion-item">
-                    <button class="accordion-trigger" onclick="this.parentElement.classList.toggle('open')">
-                        <span>Account &amp; Security Shortcuts</span><span>&#9662;</span>
-                    </button>
-                    <div class="accordion-body">
-                        <p style="font-size:13.5px; color:var(--text-secondary); margin-bottom:12px;">Password updates, verified email changes, and account deletion are managed in your Personal Information Center.</p>
-                        <button class="btn btn-glass btn-sm" onclick="switchView('profile')">Open Account &amp; Security</button>
-                    </div>
-                </div>
-
-                <div class="glass-card accordion-item">
-                    <button class="accordion-trigger" onclick="this.parentElement.classList.toggle('open')">
-                        <span>Application Information</span><span>&#9662;</span>
-                    </button>
-                    <div class="accordion-body">
-                        <p style="font-size:13.5px; color:var(--text-secondary); line-height:1.6;">
-                            <strong>MUSTudy Hub</strong> — Academic Learning Ecosystem (v2.0 Liquid Glass Edition)<br>
-                            Security: Argon2id Password Hashing, Single-Use OTP Email Verification, RBAC &amp; Immutable Audit Logging.
-                        </p>
-                    </div>
+                <div id="settings-pane-about" class="glass-card settings-pane">
+                    <h3 style="margin-bottom:10px;">About MUSTudy Hub</h3>
+                    <p style="font-size:13.5px; color:var(--text-secondary); line-height:1.6;">
+                        <strong>MUSTudy Hub</strong> — Lightweight personal material organizer for Google Drive notes, YouTube videos, GitHub repositories, and web links.<br>
+                        Security: Argon2id password hashing, RBAC, and immutable audit logging.
+                    </p>
                 </div>
             </section>
 
-            <!-- VIEW 7: HELP & SUPPORT -->
+            <!-- VIEW 6: HELP & SUPPORT -->
             <section id="view-support" class="view-section">
                 <div class="page-header">
                     <div>
                         <h1 class="page-title">Help &amp; Support</h1>
-                        <p class="page-subtitle">Get assistance with your account, learn how to use interactive concept previews, and track your support tickets.</p>
+                        <p class="page-subtitle">Need help with your account or have a question? Submit a ticket below.</p>
                     </div>
                 </div>
 
@@ -501,7 +391,6 @@
                             <select id="usup-category">
                                 <option value="account_access">Account Access &amp; Recovery</option>
                                 <option value="technical_issue">Technical Issue</option>
-                                <option value="learning_feature">Learning Materials &amp; Concepts</option>
                                 <option value="other">General Question</option>
                             </select>
                         </div>
@@ -517,13 +406,13 @@
                 </div>
             </section>
 
-            <!-- VIEW 8: ADMIN CONSOLE (ADMIN / SUPER_ADMIN ONLY) -->
+            <!-- VIEW 7: ADMIN CONSOLE -->
             {% if current_user.role in ['ADMIN', 'SUPER_ADMIN'] %}
             <section id="view-admin" class="view-section">
                 <div class="page-header">
                     <div>
                         <h1 class="page-title">Administrator Console</h1>
-                        <p class="page-subtitle">Backend-enforced platform governance, user management, support resolution, and security audit logs.</p>
+                        <p class="page-subtitle">Manage users, support tickets, roles, and security audit logs.</p>
                     </div>
                     <div style="display:flex; gap:8px; flex-wrap:wrap;">
                         <button class="btn btn-glass btn-sm" onclick="switchAdminTab('overview')">Overview</button>
@@ -533,22 +422,14 @@
                     </div>
                 </div>
 
-                <!-- Admin Tab: Overview -->
                 <div id="admin-tab-overview" class="admin-tab">
                     <div class="stats-grid" id="admin-metrics-grid"></div>
                     <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:20px;">
-                        <div class="glass-card">
-                            <h3 style="margin-bottom:12px;">Recent Registrations</h3>
-                            <div id="admin-recent-users"></div>
-                        </div>
-                        <div class="glass-card">
-                            <h3 style="margin-bottom:12px;">Recent Platform Activity</h3>
-                            <div id="admin-recent-logs"></div>
-                        </div>
+                        <div class="glass-card"><h3 style="margin-bottom:12px;">Recent Registrations</h3><div id="admin-recent-users"></div></div>
+                        <div class="glass-card"><h3 style="margin-bottom:12px;">Recent Platform Activity</h3><div id="admin-recent-logs"></div></div>
                     </div>
                 </div>
 
-                <!-- Admin Tab: Users -->
                 <div id="admin-tab-users" class="admin-tab" style="display:none;">
                     <div class="glass-card" style="margin-bottom:16px;">
                         <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
@@ -586,7 +467,6 @@
                     </div>
                 </div>
 
-                <!-- Admin Tab: Support -->
                 <div id="admin-tab-support" class="admin-tab" style="display:none;">
                     <div class="glass-card" style="margin-bottom:16px;">
                         <select id="admin-support-filter" onchange="loadAdminSupport()" style="padding:9px 12px; border-radius:10px; border:1px solid var(--glass-line); background:var(--glass-subtle); color:var(--text-primary);">
@@ -601,7 +481,6 @@
                     <div id="admin-support-list" style="display:flex; flex-direction:column; gap:14px;"></div>
                 </div>
 
-                <!-- Admin Tab: Audit Logs -->
                 <div id="admin-tab-audit" class="admin-tab" style="display:none;">
                     <div class="glass-card table-wrap">
                         <table class="glass-table">
@@ -618,33 +497,16 @@
     </div>
 </div>
 
-<!-- CONTEXTUAL CONCEPT PREVIEW PANEL (Desktop Side Panel / Floating Window / Mobile Bottom Sheet) -->
-<aside id="concept-preview-panel" class="preview-panel" aria-label="Concept Resource Preview">
-    <div class="preview-header">
-        <div>
-            <span class="badge badge-blue">Concept Preview</span>
-            <h3 id="preview-concept-term" style="margin-top:4px;">Concept</h3>
-        </div>
-        <div style="display:flex; gap:6px;">
-            <button class="btn btn-glass btn-sm" onclick="togglePreviewFloatMode()" title="Switch between side panel and floating window">Dock/Float</button>
-            <button class="icon-btn" onclick="closeConceptPreview()" aria-label="Close preview">&times;</button>
-        </div>
-    </div>
-    <div class="preview-body" id="preview-body"></div>
-</aside>
-
-<!-- MODAL: SUBJECT -->
+<!-- MODAL: SUBJECT (MINIMAL) -->
 <div id="subject-modal" class="modal-overlay">
     <div class="modal-card">
         <div class="modal-header">
-            <h3 id="subject-modal-title">Create Subject</h3>
+            <h3 id="subject-modal-title">New Subject</h3>
             <button class="icon-btn" onclick="closeModal('subject-modal')">&times;</button>
         </div>
         <form id="subject-form">
             <input type="hidden" id="edit-subject-id">
-            <div class="field"><label>Subject Title</label><input type="text" id="sub-title" required placeholder="e.g., Data Structures & Algorithms"></div>
-            <div class="field"><label>Course Code (Optional)</label><input type="text" id="sub-code" placeholder="e.g., CS 204"></div>
-            <div class="field"><label>Description (Optional)</label><textarea id="sub-desc" rows="2" placeholder="Short overview of this subject..."></textarea></div>
+            <div class="field"><label>Subject Title</label><input type="text" id="sub-title" required placeholder="e.g., Web Development, Personal Finance"></div>
             <div style="display:flex; justify-content:flex-end; gap:10px;">
                 <button type="button" class="btn btn-glass" onclick="closeModal('subject-modal')">Cancel</button>
                 <button type="submit" class="btn btn-primary">Save Subject</button>
@@ -653,44 +515,26 @@
     </div>
 </div>
 
-<!-- MODAL: MATERIAL -->
+<!-- MODAL: MATERIAL (MINIMAL LINK ORGANIZER) -->
 <div id="material-modal" class="modal-overlay">
     <div class="modal-card">
         <div class="modal-header">
-            <h3 id="material-modal-title">Add Learning Material</h3>
+            <h3 id="material-modal-title">Add Material Link</h3>
             <button class="icon-btn" onclick="closeModal('material-modal')">&times;</button>
         </div>
         <form id="material-form">
             <input type="hidden" id="edit-material-id">
-            <div class="field"><label>Title</label><input type="text" id="mat-title" maxlength="120" required placeholder="e.g., Lecture 4: Binary Search Trees"></div>
-            <div class="form-grid">
-                <div class="field">
-                    <label>Category</label>
-                    <select id="mat-category" required>
-                        <option value="Notes-Books">Notes &amp; Books</option>
-                        <option value="Tutorials-Links">Tutorials &amp; Web Links</option>
-                        <option value="Assignments-Projects">Assignments &amp; Projects</option>
-                        <option value="Others">Others / Supplementary</option>
-                    </select>
-                </div>
-                <div class="field">
-                    <label>Material Type</label>
-                    <select id="mat-type">
-                        <option value="lecture_note">Lecture Note</option>
-                        <option value="pdf">PDF Document</option>
-                        <option value="book">Book</option>
-                        <option value="website">Website</option>
-                        <option value="video">Video</option>
-                        <option value="assignment">Assignment</option>
-                        <option value="code">Programming / GitHub</option>
-                        <option value="lesson">Supplementary Lesson</option>
-                        <option value="link">Web Link</option>
-                    </select>
-                </div>
+            <div class="field"><label>Material Title (Touchable Link Name)</label><input type="text" id="mat-title" maxlength="120" required placeholder="e.g., Lecture 1 Video, Project Repo, Drive Notes"></div>
+            <div class="field"><label>Link URL (YouTube, Google Drive, GitHub, Web)</label><input type="url" id="mat-url" required placeholder="https://..."></div>
+            <div class="field">
+                <label>Category</label>
+                <select id="mat-category" required>
+                    <option value="Notes-Books">Notes &amp; Books</option>
+                    <option value="Tutorials-Links">Tutorials &amp; Web Links</option>
+                    <option value="Assignments-Projects">Assignments &amp; Projects</option>
+                    <option value="Others">Others / Personal</option>
+                </select>
             </div>
-            <div class="field"><label>Resource URL (Optional if providing notes below)</label><input type="url" id="mat-url" placeholder="https://..."></div>
-            <div class="field"><label>Interactive Study Notes / Content (Optional)</label><textarea id="mat-content" rows="5" placeholder="Paste or write lecture notes here. Words matching your subject's Concepts will become clickable!"></textarea></div>
-            <div class="field"><label>Tags (Optional, comma-separated)</label><input type="text" id="mat-tags" placeholder="trees, recursion, exam-prep"></div>
             <div style="display:flex; justify-content:flex-end; gap:10px;">
                 <button type="button" class="btn btn-glass" onclick="closeModal('material-modal')">Cancel</button>
                 <button type="submit" class="btn btn-primary">Save Material</button>
@@ -699,72 +543,18 @@
     </div>
 </div>
 
-<!-- MODAL: CONCEPT & RESOURCES -->
-<div id="concept-modal" class="modal-overlay">
-    <div class="modal-card">
+<!-- MODAL: CUSTOM LIQUID GLASS CONFIRMATION POP-UP -->
+<div id="confirm-modal" class="modal-overlay">
+    <div class="modal-card" style="max-width:410px;">
         <div class="modal-header">
-            <h3 id="concept-modal-title">Add Concept &amp; Resources</h3>
-            <button class="icon-btn" onclick="closeModal('concept-modal')">&times;</button>
+            <h3 id="confirm-title">Confirm Action</h3>
+            <button class="icon-btn" onclick="closeConfirmModal()">&times;</button>
         </div>
-        <form id="concept-form">
-            <input type="hidden" id="edit-concept-id">
-            <div class="field"><label>Concept Word or Phrase</label><input type="text" id="con-term" required placeholder="e.g., recursion"></div>
-            <div class="field"><label>Aliases (Comma-separated, optional)</label><input type="text" id="con-aliases" placeholder="recursive, base case"></div>
-            <div class="field"><label>Quick Summary</label><textarea id="con-summary" rows="2" placeholder="Concise academic definition..."></textarea></div>
-            <hr style="border:none; border-top:1px solid var(--glass-line); margin:12px 0;">
-            <h4 style="font-size:14px; margin-bottom:10px;">Attach Initial Resource (Optional)</h4>
-            <div class="form-grid">
-                <div class="field">
-                    <label>Resource Type</label>
-                    <select id="con-res-type">
-                        <option value="note">Personal Note / Explanation</option>
-                        <option value="website">External Website</option>
-                        <option value="pdf">PDF Document / Book</option>
-                        <option value="video">Educational Video</option>
-                        <option value="code">Programming Code / GitHub</option>
-                    </select>
-                </div>
-                <div class="field"><label>Resource Title</label><input type="text" id="con-res-title" placeholder="e.g., MIT OCW Video"></div>
-            </div>
-            <div class="field"><label>Resource URL (for Website, PDF, Video, GitHub)</label><input type="url" id="con-res-url" placeholder="https://..."></div>
-            <div class="field"><label>Note / Code Content</label><textarea id="con-res-content" rows="3" placeholder="Detailed explanation or code snippet..."></textarea></div>
-            <div style="display:flex; justify-content:flex-end; gap:10px;">
-                <button type="button" class="btn btn-glass" onclick="closeModal('concept-modal')">Cancel</button>
-                <button type="submit" class="btn btn-primary">Save Concept</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<!-- MODAL: ADD RESOURCE TO EXISTING CONCEPT -->
-<div id="concept-resource-modal" class="modal-overlay">
-    <div class="modal-card">
-        <div class="modal-header">
-            <h3>Add Resource to Concept</h3>
-            <button class="icon-btn" onclick="closeModal('concept-resource-modal')">&times;</button>
+        <p id="confirm-message" style="font-size:14px; color:var(--text-secondary); line-height:1.5; margin-bottom:20px;">Are you sure you want to proceed?</p>
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+            <button type="button" class="btn btn-glass" onclick="closeConfirmModal()">Cancel</button>
+            <button type="button" class="btn btn-danger" id="confirm-proceed-btn">Delete</button>
         </div>
-        <form id="concept-resource-form">
-            <input type="hidden" id="cr-concept-id">
-            <div class="form-grid">
-                <div class="field">
-                    <label>Resource Type</label>
-                    <select id="cr-type">
-                        <option value="note">Personal Note</option>
-                        <option value="website">External Website</option>
-                        <option value="pdf">PDF / Book</option>
-                        <option value="video">Educational Video</option>
-                        <option value="code">Code / GitHub</option>
-                    </select>
-                </div>
-                <div class="field"><label>Title</label><input type="text" id="cr-title" required></div>
-            </div>
-            <div class="field"><label>URL (if applicable)</label><input type="url" id="cr-url" placeholder="https://..."></div>
-            <div class="field"><label>Note or Code Content</label><textarea id="cr-content" rows="4"></textarea></div>
-            <div style="display:flex; justify-content:flex-end; gap:10px;">
-                <button type="button" class="btn btn-glass" onclick="closeModal('concept-resource-modal')">Cancel</button>
-                <button type="submit" class="btn btn-primary">Attach Resource</button>
-            </div>
-        </form>
     </div>
 </div>
 
@@ -772,7 +562,7 @@
 <div id="create-admin-modal" class="modal-overlay">
     <div class="modal-card">
         <div class="modal-header">
-            <h3>Create Administrator Account</h3>
+            <h3>Create Administrator</h3>
             <button class="icon-btn" onclick="closeModal('create-admin-modal')">&times;</button>
         </div>
         <form id="create-admin-form">
