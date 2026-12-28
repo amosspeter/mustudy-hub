@@ -215,8 +215,11 @@ async function loadInitialData() {
         const me = await apiJson('/api/me');
         currentUser = me.user;
         applyPreferences(currentUser.preferences);
-        await refreshSubjectsAndStats();
-        await loadRecentMaterials();
+        await Promise.all([
+            refreshSubjectsAndStats(),
+            loadRecentMaterials(),
+            loadNotes(),
+        ]);
     } catch (err) {
         console.error(err);
     }
@@ -225,18 +228,22 @@ async function loadInitialData() {
 async function refreshSubjectsAndStats() {
     subjects = await apiJson('/api/subjects');
 
-    let matCount = 0;
-    let videoCount = 0;
-    subjects.forEach(s => {
-        (s.materials || []).forEach(m => {
-            matCount += 1;
-            if (detectSource(m.url, m.material_type).isVideo) videoCount += 1;
+    const statSub = document.getElementById('stat-subjects');
+    const statMat = document.getElementById('stat-materials');
+    const statVid = document.getElementById('stat-videos');
+    if (statSub || statMat || statVid) {
+        let matCount = 0;
+        let videoCount = 0;
+        subjects.forEach(s => {
+            (s.materials || []).forEach(m => {
+                matCount += 1;
+                if (detectSource(m.url, m.material_type).isVideo) videoCount += 1;
+            });
         });
-    });
-
-    document.getElementById('stat-subjects').textContent = subjects.length;
-    document.getElementById('stat-materials').textContent = matCount;
-    document.getElementById('stat-videos').textContent = videoCount;
+        if (statSub) statSub.textContent = subjects.length;
+        if (statMat) statMat.textContent = matCount;
+        if (statVid) statVid.textContent = videoCount;
+    }
 
     renderSubjectsGrid('dash-subjects-grid', subjects.slice(0, 6));
     renderSubjectsGrid('subjects-grid', subjects);
@@ -882,6 +889,13 @@ async function loadAdminAuditLogs() {
 
 let notesList = [];
 let activeNoteId = null;
+let activeNoteImageUrl = '';
+let activeNoteImagePosition = 'none';
+
+function openNoteFromDashboard(noteId = null, initialMode = null) {
+    switchView('notes');
+    openNoteEditor(noteId, initialMode);
+}
 
 function syncNoteSubjectDropdowns() {
     const filterEl = document.getElementById('notes-subject-filter');
@@ -900,34 +914,50 @@ function syncNoteSubjectDropdowns() {
     }
 }
 
+function renderNotesCardsHtml(list, fromDashboard = false) {
+    const openFn = fromDashboard ? 'openNoteFromDashboard' : 'openNoteEditor';
+    return list.map(n => `
+        <div class="glass-card note-card" onclick="${openFn}(${n.id})">
+            <div>
+                ${n.subject_title ? `<span class="badge" style="margin-bottom:8px;">${escapeHtml(n.subject_title)}</span>` : ''}
+                <h3 style="font-size:17px; word-break:break-word;">${escapeHtml(n.title)}</h3>
+                <p style="font-size:13px; color:var(--text-muted); margin-top:6px;">${escapeHtml((n.content || '').replace(/[#*`$>]/g, '').slice(0, 90)) || 'Empty page'}</p>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding-top:10px; border-top:1px solid var(--glass-line);" onclick="event.stopPropagation()">
+                <span style="font-size:11.5px; color:var(--text-muted);">${n.updated_at ? new Date(n.updated_at).toLocaleDateString() : ''}</span>
+                <div class="row-actions">
+                    <button class="icon-btn" title="Edit Note" aria-label="Edit Note" onclick="${openFn}(${n.id}, 'write')">${ICONS.edit}</button>
+                    <button class="icon-btn danger" title="Delete Note" aria-label="Delete Note" onclick="requestDeleteNote(${n.id}, '${escapeHtml(n.title)}')">${ICONS.trash}</button>
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+
 async function loadNotes() {
     syncNoteSubjectDropdowns();
     const q = encodeURIComponent((document.getElementById('notes-search-input') || {}).value || '');
     const subId = encodeURIComponent((document.getElementById('notes-subject-filter') || {}).value || '');
     try {
         notesList = await apiJson(`/api/notes?q=${q}&subject_id=${subId}`);
+
         const grid = document.getElementById('notes-grid');
-        if (!grid) return;
-        if (!notesList.length) {
-            grid.innerHTML = `<div class="glass-card empty-state" style="grid-column:1/-1;"><h3>No notes yet</h3><p>Click <strong>+ New Note</strong> to write with headings, code, formulas, links, and pictures.</p></div>`;
-            return;
+        if (grid) {
+            if (!notesList.length) {
+                grid.innerHTML = `<div class="glass-card empty-state" style="grid-column:1/-1;"><h3>No notes yet</h3><p>Click <strong>+ New Note</strong> to write with headings, code, formulas, and embedded links.</p></div>`;
+            } else {
+                grid.innerHTML = renderNotesCardsHtml(notesList, false);
+            }
         }
-        grid.innerHTML = notesList.map(n => `
-            <div class="glass-card note-card" onclick="openNoteEditor(${n.id})">
-                <div>
-                    ${n.subject_title ? `<span class="badge" style="margin-bottom:8px;">${escapeHtml(n.subject_title)}</span>` : ''}
-                    <h3 style="font-size:17px; word-break:break-word;">${escapeHtml(n.title)}</h3>
-                    <p style="font-size:13px; color:var(--text-muted); margin-top:6px;">${escapeHtml((n.content || '').replace(/[#*`$>]/g, '').slice(0, 90)) || 'Empty page'}</p>
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; padding-top:10px; border-top:1px solid var(--glass-line);" onclick="event.stopPropagation()">
-                    <span style="font-size:11.5px; color:var(--text-muted);">${n.updated_at ? new Date(n.updated_at).toLocaleDateString() : ''}</span>
-                    <div class="row-actions">
-                        <button class="icon-btn" title="Edit Note" aria-label="Edit Note" onclick="openNoteEditor(${n.id}, 'write')">${ICONS.edit}</button>
-                        <button class="icon-btn danger" title="Delete Note" aria-label="Delete Note" onclick="requestDeleteNote(${n.id}, '${escapeHtml(n.title)}')">${ICONS.trash}</button>
-                    </div>
-                </div>
-            </div>
-        `).join('');
+
+        const dashGrid = document.getElementById('dash-notes-grid');
+        if (dashGrid && !q && !subId) {
+            if (!notesList.length) {
+                dashGrid.innerHTML = `<div class="glass-card empty-state" style="grid-column:1/-1;"><h3>No notes yet</h3><p>Click <strong>+ Add Note</strong> to start writing your first note.</p></div>`;
+            } else {
+                dashGrid.innerHTML = renderNotesCardsHtml(notesList.slice(0, 6), true);
+            }
+        }
     } catch (err) {
         showToast(err.message, 'error');
     }
@@ -944,16 +974,16 @@ function openNoteEditor(noteId = null, initialMode = null) {
         if (!note) return;
         document.getElementById('note-title-input').value = note.title || '';
         document.getElementById('note-subject-select').value = note.subject_id || '';
-        document.getElementById('note-image-url').value = note.image_url || '';
-        document.getElementById('note-image-position').value = note.image_position || 'top';
+        activeNoteImageUrl = note.image_url || '';
+        activeNoteImagePosition = note.image_position || 'none';
         document.getElementById('note-content-input').value = note.content || '';
         document.getElementById('note-delete-btn').style.display = 'inline-flex';
         setNoteMode(initialMode || 'read');
     } else {
         document.getElementById('note-title-input').value = '';
         document.getElementById('note-subject-select').value = '';
-        document.getElementById('note-image-url').value = '';
-        document.getElementById('note-image-position').value = 'top';
+        activeNoteImageUrl = '';
+        activeNoteImagePosition = 'none';
         document.getElementById('note-content-input').value = '';
         document.getElementById('note-delete-btn').style.display = 'none';
         setNoteMode('write');
@@ -982,8 +1012,8 @@ function setNoteMode(mode) {
 function renderActiveNotePreview() {
     const title = document.getElementById('note-title-input').value.trim() || 'Untitled Note';
     const content = document.getElementById('note-content-input').value || '';
-    const imgUrl = document.getElementById('note-image-url').value.trim();
-    const imgPos = document.getElementById('note-image-position').value;
+    const imgUrl = activeNoteImageUrl;
+    const imgPos = activeNoteImagePosition;
     const subSelect = document.getElementById('note-subject-select');
     const subLabel = subSelect.value ? subSelect.options[subSelect.selectedIndex].text : '';
 
@@ -1003,12 +1033,12 @@ function renderActiveNotePreview() {
 
     const topImg = document.getElementById('note-read-img-top');
     const botImg = document.getElementById('note-read-img-bottom');
-    topImg.style.display = 'none';
-    botImg.style.display = 'none';
-    if (imgUrl && imgPos === 'top') {
+    if (topImg) topImg.style.display = 'none';
+    if (botImg) botImg.style.display = 'none';
+    if (imgUrl && imgPos === 'top' && topImg) {
         topImg.src = imgUrl;
         topImg.style.display = 'block';
-    } else if (imgUrl && imgPos === 'bottom') {
+    } else if (imgUrl && imgPos === 'bottom' && botImg) {
         botImg.src = imgUrl;
         botImg.style.display = 'block';
     }
@@ -1101,7 +1131,10 @@ function renderNoteMarkdown(raw) {
         if (inList) { html += '</ul>'; inList = false; }
 
         if (!trimmed) continue;
-        if (trimmed.startsWith('### ')) html += `<h3>${formatInline(trimmed.slice(4))}</h3>`;
+        if (trimmed.startsWith('###### ')) html += `<h6>${formatInline(trimmed.slice(7))}</h6>`;
+        else if (trimmed.startsWith('##### ')) html += `<h5>${formatInline(trimmed.slice(6))}</h5>`;
+        else if (trimmed.startsWith('#### ')) html += `<h4>${formatInline(trimmed.slice(5))}</h4>`;
+        else if (trimmed.startsWith('### ')) html += `<h3>${formatInline(trimmed.slice(4))}</h3>`;
         else if (trimmed.startsWith('## ')) html += `<h2>${formatInline(trimmed.slice(3))}</h2>`;
         else if (trimmed.startsWith('# ')) html += `<h1>${formatInline(trimmed.slice(2))}</h1>`;
         else if (trimmed.startsWith('> ')) html += `<blockquote>${formatInline(trimmed.slice(2))}</blockquote>`;
@@ -1146,29 +1179,6 @@ function insertNoteLink() {
     insertNoteSnippet(`\n[[link|${title}|${url}]]\n`, '');
 }
 
-async function uploadNoteImage(inputEl, target) {
-    const file = inputEl.files && inputEl.files[0];
-    if (!file) return;
-    const formData = new FormData();
-    formData.append('image', file);
-    try {
-        const res = await fetch('/api/notes/upload-image', { method: 'POST', body: formData });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Upload failed');
-        if (target === 'cover') {
-            document.getElementById('note-image-url').value = data.url;
-            showToast('Picture uploaded.');
-        } else {
-            insertNoteSnippet(`\n![${file.name}](${data.url})\n`, '');
-            showToast('Picture inserted into note.');
-        }
-    } catch (err) {
-        showToast(err.message, 'error');
-    } finally {
-        inputEl.value = '';
-    }
-}
-
 async function saveCurrentNote() {
     const title = document.getElementById('note-title-input').value.trim();
     if (!title) {
@@ -1178,8 +1188,8 @@ async function saveCurrentNote() {
     const payload = {
         title,
         subject_id: document.getElementById('note-subject-select').value ? Number(document.getElementById('note-subject-select').value) : null,
-        image_url: document.getElementById('note-image-url').value.trim(),
-        image_position: document.getElementById('note-image-position').value,
+        image_url: activeNoteImageUrl,
+        image_position: activeNoteImagePosition || 'none',
         content: document.getElementById('note-content-input').value,
     };
     try {
@@ -1196,6 +1206,7 @@ async function saveCurrentNote() {
         else notesList.unshift(res.note);
         showToast('Note saved.');
         setNoteMode('read');
+        loadNotes();
     } catch (err) {
         showToast(err.message, 'error');
     }

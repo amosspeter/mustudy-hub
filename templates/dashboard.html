@@ -124,23 +124,37 @@
                 <div class="page-header">
                     <div>
                         <h1 class="page-title">Hello, <span id="dash-first-name">{{ current_user.fullname.split()[0] }}</span></h1>
-                        <p class="page-subtitle">Organize your Google Drive notes, YouTube videos, GitHub projects, and web links into clean subject folders.</p>
+                        <p class="page-subtitle">Organize your notes, Google Drive files, YouTube videos, GitHub projects, and web links in one place.</p>
+                    </div>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                        <button class="btn btn-glass btn-sm" onclick="openSubjectModal(false)">+ New Subject</button>
+                        <button class="btn btn-primary btn-sm" onclick="openNoteFromDashboard(null)">+ New Note</button>
                     </div>
                 </div>
 
-                <div class="stats-grid">
-                    <div class="glass-card stat-card"><div class="stat-label">Subjects</div><div class="stat-value" id="stat-subjects">0</div></div>
-                    <div class="glass-card stat-card"><div class="stat-label">Saved Links</div><div class="stat-value" id="stat-materials">0</div></div>
-                    <div class="glass-card stat-card"><div class="stat-label">Videos</div><div class="stat-value" id="stat-videos">0</div></div>
-                </div>
-
                 <div style="display:grid; grid-template-columns: 2fr 1fr; gap:20px; align-items:start;" class="dash-split">
-                    <div>
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                            <h2 style="font-size:18px;">Your Subjects</h2>
-                            <button class="btn btn-glass btn-sm" onclick="switchView('subjects')">View All</button>
+                    <div style="display:flex; flex-direction:column; gap:24px;">
+                        <div>
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px; flex-wrap:wrap;">
+                                <h2 style="font-size:18px;">Your Subjects</h2>
+                                <div style="display:flex; gap:8px;">
+                                    <button class="btn btn-glass btn-sm" onclick="openSubjectModal(false)">+ Add Subject</button>
+                                    <button class="btn btn-glass btn-sm" onclick="switchView('subjects')">View All</button>
+                                </div>
+                            </div>
+                            <div id="dash-subjects-grid" class="subjects-grid"></div>
                         </div>
-                        <div id="dash-subjects-grid" class="subjects-grid"></div>
+
+                        <div>
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px; flex-wrap:wrap;">
+                                <h2 style="font-size:18px;">Your Notes</h2>
+                                <div style="display:flex; gap:8px;">
+                                    <button class="btn btn-glass btn-sm" onclick="openNoteFromDashboard(null)">+ Add Note</button>
+                                    <button class="btn btn-glass btn-sm" onclick="switchView('notes')">View All</button>
+                                </div>
+                            </div>
+                            <div id="dash-notes-grid" class="notes-grid"></div>
+                        </div>
                     </div>
                     <div class="glass-card">
                         <h3 style="font-size:16px; margin-bottom:12px;">Recently Opened</h3>
@@ -205,7 +219,7 @@
                     <div class="page-header">
                         <div>
                             <h1 class="page-title">Notes</h1>
-                            <p class="page-subtitle">Write clean pages with code blocks, calculation formulas, embedded links, and pictures.</p>
+                            <p class="page-subtitle">Write clean pages with headings, code blocks, calculation formulas, and embedded links.</p>
                         </div>
                         <button class="btn btn-primary" onclick="openNoteEditor(null)">+ New Note</button>
                     </div>
@@ -258,49 +272,36 @@
 
                     <!-- WRITE MODE -->
                     <div id="note-write-pane" class="glass-card" style="padding:24px; display:none;">
-                        <input type="text" id="note-title-input" class="note-title-input" placeholder="Untitled Note...">
-
-                        <div class="form-grid" style="margin-bottom:12px;">
-                            <div class="field" style="margin:0;">
-                                <label>Subject (Optional)</label>
-                                <select id="note-subject-select">
-                                    <option value="">Personal / General</option>
-                                </select>
-                            </div>
-                            <div class="field" style="margin:0;">
-                                <label>Featured Picture Placement</label>
-                                <select id="note-image-position">
-                                    <option value="top">At Beginning (Top)</option>
-                                    <option value="bottom">At End (Bottom)</option>
-                                    <option value="none">No Featured Picture</option>
-                                </select>
-                            </div>
+                        <div class="field" style="margin-bottom:12px;">
+                            <label for="note-title-input">Title</label>
+                            <input type="text" id="note-title-input" class="note-title-input" placeholder="Untitled Note...">
                         </div>
 
-                        <div class="field" style="margin-bottom:14px;">
-                            <label>Featured Picture URL or Upload</label>
-                            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                                <input type="url" id="note-image-url" placeholder="https://... or upload an image" style="flex:1; min-width:200px;">
-                                <input type="file" id="note-image-file" accept="image/*" style="display:none;" onchange="uploadNoteImage(this, 'cover')">
-                                <button type="button" class="btn btn-glass btn-sm" onclick="document.getElementById('note-image-file').click()">Upload Picture</button>
-                            </div>
+                        <div class="field" style="margin-bottom:14px; max-width:320px;">
+                            <label for="note-subject-select">Subject (Optional)</label>
+                            <select id="note-subject-select">
+                                <option value="">Personal / General</option>
+                            </select>
                         </div>
 
-                        <div class="note-toolbar" aria-label="Note formatting tools">
+                        <div class="note-toolbar" aria-label="Markdown writing tools">
                             <button type="button" class="note-tool-btn" onclick="insertNoteSnippet('# ', '')">H1</button>
                             <button type="button" class="note-tool-btn" onclick="insertNoteSnippet('## ', '')">H2</button>
+                            <button type="button" class="note-tool-btn" onclick="insertNoteSnippet('### ', '')">H3</button>
+                            <button type="button" class="note-tool-btn" onclick="insertNoteSnippet('#### ', '')">H4</button>
+                            <button type="button" class="note-tool-btn" onclick="insertNoteSnippet('##### ', '')">H5</button>
+                            <button type="button" class="note-tool-btn" onclick="insertNoteSnippet('###### ', '')">H6</button>
                             <button type="button" class="note-tool-btn" onclick="insertNoteSnippet('**', '**')">Bold</button>
                             <button type="button" class="note-tool-btn" onclick="insertNoteSnippet('*', '*')">Italic</button>
                             <button type="button" class="note-tool-btn" onclick="insertNoteSnippet('- ', '')">List</button>
                             <button type="button" class="note-tool-btn" onclick="insertNoteSnippet('> ', '')">Quote</button>
-                            <button type="button" class="note-tool-btn" onclick="insertNoteCode()">+ Code</button>
-                            <button type="button" class="note-tool-btn" onclick="insertNoteFormula()">+ Formula</button>
-                            <button type="button" class="note-tool-btn" onclick="insertNoteLink()">+ Embed Link</button>
-                            <input type="file" id="note-inline-img-file" accept="image/*" style="display:none;" onchange="uploadNoteImage(this, 'inline')">
-                            <button type="button" class="note-tool-btn" onclick="document.getElementById('note-inline-img-file').click()">+ Picture</button>
+                            <button type="button" class="note-tool-btn" onclick="insertNoteSnippet('`', '`')">Inline Code</button>
+                            <button type="button" class="note-tool-btn" onclick="insertNoteCode()">Code Block</button>
+                            <button type="button" class="note-tool-btn" onclick="insertNoteFormula()">Formula</button>
+                            <button type="button" class="note-tool-btn" onclick="insertNoteLink()">Embed Link</button>
                         </div>
 
-                        <textarea id="note-content-input" class="note-editor-area" placeholder="Write anything... Markdown headings, **bold**, code blocks (```python), math formulas ($$a^2 + b^2 = c^2$$), or [Link Title](https://...)"></textarea>
+                        <textarea id="note-content-input" class="note-editor-area" placeholder="Write your note... Use # to ###### for headings, **bold**, *italic*, `code`, ```lang code blocks```, $$formulas$$, or [Link Title](https://...)"></textarea>
                     </div>
                 </div>
             </section>

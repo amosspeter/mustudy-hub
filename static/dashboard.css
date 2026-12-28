@@ -753,6 +753,9 @@ table.glass-table th { font-size: 12px; text-transform: uppercase; color: var(--
 .note-rendered-body h1 { font-size: 24px; margin: 18px 0 8px; letter-spacing: -0.4px; }
 .note-rendered-body h2 { font-size: 20px; margin: 16px 0 8px; letter-spacing: -0.3px; }
 .note-rendered-body h3 { font-size: 17px; margin: 14px 0 6px; }
+.note-rendered-body h4 { font-size: 15.5px; margin: 12px 0 6px; }
+.note-rendered-body h5 { font-size: 14.5px; margin: 10px 0 4px; color: var(--text-secondary); }
+.note-rendered-body h6 { font-size: 13.5px; margin: 10px 0 4px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; }
 .note-rendered-body p { margin-bottom: 12px; }
 .note-rendered-body ul { margin: 8px 0 14px 22px; }
 .note-rendered-body li { margin-bottom: 4px; }
