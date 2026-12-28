@@ -98,7 +98,16 @@ document.getElementById('confirm-proceed-btn').addEventListener('click', async (
 });
 
 function toggleSidebarCollapse() {
-    document.getElementById('sidebar').classList.toggle('collapsed');
+    const sb = document.getElementById('sidebar');
+    if (window.innerWidth <= 900) {
+        sb.classList.toggle('mobile-open');
+    } else {
+        sb.classList.toggle('collapsed');
+    }
+}
+
+function toggleSidebarMenu() {
+    toggleSidebarCollapse();
 }
 
 function switchView(viewName) {
@@ -914,6 +923,15 @@ function syncNoteSubjectDropdowns() {
     }
 }
 
+function stripNoteMarkdownForCard(raw) {
+    return (raw || '')
+        .replace(/!\[([^\]]*)\]\([^)\s]+\)/g, '$1')
+        .replace(/\[([^\]]+)\]\(https?:\/\/[^)\s]+\)/g, '$1')
+        .replace(/\[\[link\|([^|\]]+)\|https?:\/\/[^\]]+\]\]/g, '$1')
+        .replace(/[#*`$>]/g, '')
+        .trim();
+}
+
 function renderNotesCardsHtml(list, fromDashboard = false) {
     const openFn = fromDashboard ? 'openNoteFromDashboard' : 'openNoteEditor';
     return list.map(n => `
@@ -921,7 +939,7 @@ function renderNotesCardsHtml(list, fromDashboard = false) {
             <div>
                 ${n.subject_title ? `<span class="badge" style="margin-bottom:8px;">${escapeHtml(n.subject_title)}</span>` : ''}
                 <h3 style="font-size:17px; word-break:break-word;">${escapeHtml(n.title)}</h3>
-                <p style="font-size:13px; color:var(--text-muted); margin-top:6px;">${escapeHtml((n.content || '').replace(/[#*`$>]/g, '').slice(0, 90)) || 'Empty page'}</p>
+                <p style="font-size:13px; color:var(--text-muted); margin-top:6px;">${escapeHtml(stripNoteMarkdownForCard(n.content).slice(0, 90)) || 'Empty page'}</p>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; padding-top:10px; border-top:1px solid var(--glass-line);" onclick="event.stopPropagation()">
                 <span style="font-size:11.5px; color:var(--text-muted);">${n.updated_at ? new Date(n.updated_at).toLocaleDateString() : ''}</span>
