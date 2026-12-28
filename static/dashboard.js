@@ -1251,4 +1251,49 @@ function requestDeleteNote(noteId, title, fromWorkspace = false) {
     );
 }
 
-document.addEventListener('DOMContentLoaded', loadInitialData);
+function getNoteDraftKey(noteId) {
+    return `mustudy_note_draft_${noteId || 'new'}`;
+}
+
+function saveNoteDraft() {
+    const titleEl = document.getElementById('note-title-input');
+    const contentEl = document.getElementById('note-content-input');
+    if (!titleEl || !contentEl) return;
+    localStorage.setItem(getNoteDraftKey(activeNoteId), JSON.stringify({
+        title: titleEl.value,
+        content: contentEl.value,
+        savedAt: Date.now(),
+    }));
+}
+
+function clearNoteDraft(noteId) {
+    localStorage.removeItem(getNoteDraftKey(noteId));
+}
+
+document.addEventListener('keydown', (e) => {
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        const searchEl = document.getElementById('global-search-input');
+        if (searchEl) {
+            searchEl.focus();
+            searchEl.select();
+        }
+    }
+    if (mod && e.key.toLowerCase() === 's') {
+        const ws = document.getElementById('note-workspace-view');
+        const writePane = document.getElementById('note-write-pane');
+        if (ws && ws.style.display !== 'none' && writePane && writePane.style.display !== 'none') {
+            e.preventDefault();
+            saveCurrentNote();
+        }
+    }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadInitialData();
+    const titleEl = document.getElementById('note-title-input');
+    const contentEl = document.getElementById('note-content-input');
+    if (titleEl) titleEl.addEventListener('input', saveNoteDraft);
+    if (contentEl) contentEl.addEventListener('input', saveNoteDraft);
+});

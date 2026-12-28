@@ -698,9 +698,14 @@ table.glass-table th { font-size: 12px; text-transform: uppercase; color: var(--
     gap: 6px;
     padding: 8px 10px;
     border-radius: 14px;
-    background: var(--glass-subtle);
+    background: var(--glass-strong);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     border: 1px solid var(--glass-line);
     margin-bottom: 12px;
+    position: sticky;
+    top: 10px;
+    z-index: 20;
 }
 
 .note-tool-btn {
