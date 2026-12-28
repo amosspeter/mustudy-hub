@@ -768,9 +768,13 @@ table.glass-table th { font-size: 12px; text-transform: uppercase; color: var(--
     border-radius: 0 12px 12px 0;
 }
 .note-rendered-body a {
-    color: var(--text-primary);
+    color: #2563eb;
     font-weight: 600;
     text-decoration: underline;
+    text-underline-offset: 2px;
+}
+[data-theme="dark"] .note-rendered-body a {
+    color: #60a5fa;
 }
 .note-rendered-body img.note-inline-img {
     max-width: 100%;

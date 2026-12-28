@@ -973,7 +973,6 @@ function openNoteEditor(noteId = null, initialMode = null) {
         const note = notesList.find(n => n.id === noteId);
         if (!note) return;
         document.getElementById('note-title-input').value = note.title || '';
-        document.getElementById('note-subject-select').value = note.subject_id || '';
         activeNoteImageUrl = note.image_url || '';
         activeNoteImagePosition = note.image_position || 'none';
         document.getElementById('note-content-input').value = note.content || '';
@@ -981,7 +980,6 @@ function openNoteEditor(noteId = null, initialMode = null) {
         setNoteMode(initialMode || 'read');
     } else {
         document.getElementById('note-title-input').value = '';
-        document.getElementById('note-subject-select').value = '';
         activeNoteImageUrl = '';
         activeNoteImagePosition = 'none';
         document.getElementById('note-content-input').value = '';
@@ -1014,8 +1012,8 @@ function renderActiveNotePreview() {
     const content = document.getElementById('note-content-input').value || '';
     const imgUrl = activeNoteImageUrl;
     const imgPos = activeNoteImagePosition;
-    const subSelect = document.getElementById('note-subject-select');
-    const subLabel = subSelect.value ? subSelect.options[subSelect.selectedIndex].text : '';
+    const noteObj = activeNoteId ? notesList.find(n => n.id === activeNoteId) : null;
+    const subLabel = noteObj && noteObj.subject_title ? noteObj.subject_title : '';
 
     document.getElementById('note-read-title').textContent = title;
     const subBadge = document.getElementById('note-read-subject');
@@ -1026,7 +1024,6 @@ function renderActiveNotePreview() {
         subBadge.style.display = 'none';
     }
 
-    const noteObj = activeNoteId ? notesList.find(n => n.id === activeNoteId) : null;
     document.getElementById('note-read-date').textContent = noteObj && noteObj.updated_at
         ? `Updated ${new Date(noteObj.updated_at).toLocaleString()}`
         : 'Draft';
@@ -1095,7 +1092,7 @@ function renderNoteMarkdown(raw) {
         // Inline images ![alt](url)
         s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, url) => `<img class="note-inline-img" src="${url}" alt="${alt}">`);
         // Links [label](url)
-        s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, label, url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${label} &#8599;</a>`);
+        s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, label, url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`);
         // Inline code `code`
         s = s.replace(/`([^`]+)`/g, `<code style="padding:2px 6px; border-radius:6px; background:var(--accent-soft); font-family:monospace; font-size:0.9em;">$1</code>`);
         // Bold & Italic
@@ -1115,11 +1112,11 @@ function renderNoteMarkdown(raw) {
             continue;
         }
 
-        // Embedded Link Card: [[link|Title|https://...]]
+        // Embedded Link: [[link|Title|https://...]] -> clean colored word
         const embedMatch = trimmed.match(/^\[\[link\|([^|\]]+)\|(https?:\/\/[^\]]+)\]\]$/);
         if (embedMatch) {
             if (inList) { html += '</ul>'; inList = false; }
-            html += `<a class="note-embed-card" href="${escapeHtml(embedMatch[2])}" target="_blank" rel="noopener noreferrer"><div><div style="font-weight:600; color:var(--text-primary);">${escapeHtml(embedMatch[1])}</div><div style="font-size:12px; color:var(--text-muted); word-break:break-all;">${escapeHtml(embedMatch[2])}</div></div><span class="badge">Open &#8599;</span></a>`;
+            html += `<p><a href="${escapeHtml(embedMatch[2])}" target="_blank" rel="noopener noreferrer">${escapeHtml(embedMatch[1])}</a></p>`;
             continue;
         }
 
@@ -1169,14 +1166,14 @@ function insertNoteFormula() {
 }
 
 function insertNoteLink() {
-    const title = prompt('Link title:', 'Reference Website');
+    const title = prompt('Visible link word/text:', 'Reference');
     if (!title) return;
     const url = prompt('Paste URL (https://...):', 'https://');
     if (!url || !url.startsWith('http')) {
         showToast('Please enter a valid http(s) URL.', 'error');
         return;
     }
-    insertNoteSnippet(`\n[[link|${title}|${url}]]\n`, '');
+    insertNoteSnippet(`[${title}](${url})`, '');
 }
 
 async function saveCurrentNote() {
@@ -1185,9 +1182,10 @@ async function saveCurrentNote() {
         showToast('Please enter a note title.', 'error');
         return;
     }
+    const existingNote = activeNoteId ? notesList.find(n => n.id === activeNoteId) : null;
     const payload = {
         title,
-        subject_id: document.getElementById('note-subject-select').value ? Number(document.getElementById('note-subject-select').value) : null,
+        subject_id: existingNote ? existingNote.subject_id : null,
         image_url: activeNoteImageUrl,
         image_position: activeNoteImagePosition || 'none',
         content: document.getElementById('note-content-input').value,
