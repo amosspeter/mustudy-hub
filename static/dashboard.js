@@ -363,6 +363,7 @@ function renderSubjectDetail() {
             `;
         }).join('');
     });
+    renderSubjectNotes(subject.id);
 }
 
 // --- SUBJECT & MATERIAL MODALS ---
@@ -900,10 +901,29 @@ let notesList = [];
 let activeNoteId = null;
 let activeNoteImageUrl = '';
 let activeNoteImagePosition = 'none';
+let pendingNoteSubjectId = null;
 
 function openNoteFromDashboard(noteId = null, initialMode = null) {
+    pendingNoteSubjectId = null;
     switchView('notes');
     openNoteEditor(noteId, initialMode);
+}
+
+function openNoteForSubject(subjectId) {
+    pendingNoteSubjectId = subjectId || null;
+    switchView('notes');
+    openNoteEditor(null, 'write');
+}
+
+function renderSubjectNotes(subjectId) {
+    const grid = document.getElementById('subject-notes-grid');
+    if (!grid) return;
+    const subjectNotes = (notesList || []).filter(n => n.subject_id === subjectId);
+    if (!subjectNotes.length) {
+        grid.innerHTML = `<div class="glass-card empty-state" style="grid-column:1/-1;"><p style="color:var(--text-muted);">No notes for this subject yet. Click <strong>+ New Note</strong> to write one.</p></div>`;
+        return;
+    }
+    grid.innerHTML = renderNotesCardsHtml(subjectNotes, true);
 }
 
 function syncNoteSubjectDropdowns() {
@@ -1203,7 +1223,7 @@ async function saveCurrentNote() {
     const existingNote = activeNoteId ? notesList.find(n => n.id === activeNoteId) : null;
     const payload = {
         title,
-        subject_id: existingNote ? existingNote.subject_id : null,
+        subject_id: existingNote ? existingNote.subject_id : pendingNoteSubjectId,
         image_url: activeNoteImageUrl,
         image_position: activeNoteImagePosition || 'none',
         content: document.getElementById('note-content-input').value,
@@ -1215,6 +1235,7 @@ async function saveCurrentNote() {
         } else {
             res = await apiJson('/api/notes', { method: 'POST', body: JSON.stringify(payload) });
             activeNoteId = res.note.id;
+            pendingNoteSubjectId = null;
             document.getElementById('note-delete-btn').style.display = 'inline-flex';
         }
         const idx = notesList.findIndex(n => n.id === res.note.id);
