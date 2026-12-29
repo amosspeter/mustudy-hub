@@ -1,45 +1,50 @@
-/* MUSTudy Hub — Monochrome Black & White Apple Liquid Glass */
+/* MUSTudy Hub — High-Gloss Black & White Liquid Glass */
 :root {
-    --bg-mesh: radial-gradient(circle at 10% 10%, rgba(0, 0, 0, 0.05), transparent 40%),
-               radial-gradient(circle at 90% 15%, rgba(0, 0, 0, 0.04), transparent 40%),
-               radial-gradient(circle at 80% 90%, rgba(0, 0, 0, 0.03), transparent 42%),
-               linear-gradient(145deg, #ffffff 0%, #f4f4f5 52%, #e4e4e7 100%);
-    --glass: rgba(255, 255, 255, 0.72);
-    --glass-strong: rgba(255, 255, 255, 0.90);
-    --glass-subtle: rgba(255, 255, 255, 0.52);
-    --glass-border: rgba(255, 255, 255, 0.92);
-    --glass-line: rgba(0, 0, 0, 0.10);
-    --glass-shadow: 0 18px 45px rgba(0, 0, 0, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-    --text-primary: #0a0a0a;
-    --text-secondary: #404040;
-    --text-muted: #737373;
-    --accent: #0a0a0a;
+    --bg-mesh: radial-gradient(circle at 12% 14%, rgba(0, 0, 0, 0.14), transparent 38%),
+               radial-gradient(circle at 86% 18%, rgba(0, 0, 0, 0.10), transparent 40%),
+               radial-gradient(circle at 75% 84%, rgba(0, 0, 0, 0.12), transparent 42%),
+               linear-gradient(145deg, #f8fafc 0%, #e4e4e7 48%, #d4d4d8 100%);
+    --glass: rgba(255, 255, 255, 0.58);
+    --glass-strong: rgba(255, 255, 255, 0.78);
+    --glass-subtle: rgba(255, 255, 255, 0.40);
+    --glass-border: rgba(255, 255, 255, 0.85);
+    --glass-line: rgba(255, 255, 255, 0.65);
+    --glass-shadow: 0 22px 50px rgba(0, 0, 0, 0.12),
+                    inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
+                    inset 0 -1px 1px rgba(0, 0, 0, 0.06);
+    --text-primary: #09090b;
+    --text-secondary: #27272a;
+    --text-muted: #52525b;
+    --accent: #09090b;
     --accent-fg: #ffffff;
-    --accent-soft: rgba(0, 0, 0, 0.08);
+    --accent-soft: rgba(9, 9, 11, 0.10);
     --danger: #dc2626;
     --sidebar-width: 256px;
     --sidebar-collapsed: 76px;
-    --radius-lg: 22px;
-    --radius-md: 16px;
-    --radius-sm: 12px;
+    --radius-lg: 26px;
+    --radius-md: 18px;
+    --radius-sm: 14px;
 }
 
 [data-theme="dark"] {
-    --bg-mesh: radial-gradient(circle at 10% 10%, rgba(255, 255, 255, 0.06), transparent 40%),
-               radial-gradient(circle at 90% 15%, rgba(255, 255, 255, 0.04), transparent 40%),
-               linear-gradient(145deg, #000000 0%, #09090b 55%, #121215 100%);
-    --glass: rgba(18, 18, 20, 0.74);
-    --glass-strong: rgba(24, 24, 27, 0.92);
-    --glass-subtle: rgba(32, 32, 36, 0.55);
-    --glass-border: rgba(255, 255, 255, 0.14);
-    --glass-line: rgba(255, 255, 255, 0.12);
-    --glass-shadow: 0 20px 52px rgba(0, 0, 0, 0.60), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --bg-mesh: radial-gradient(circle at 14% 12%, rgba(255, 255, 255, 0.14), transparent 38%),
+               radial-gradient(circle at 88% 18%, rgba(255, 255, 255, 0.09), transparent 40%),
+               radial-gradient(circle at 72% 85%, rgba(255, 255, 255, 0.08), transparent 42%),
+               linear-gradient(145deg, #000000 0%, #09090b 52%, #18181b 100%);
+    --glass: rgba(20, 20, 24, 0.56);
+    --glass-strong: rgba(28, 28, 34, 0.78);
+    --glass-subtle: rgba(38, 38, 44, 0.42);
+    --glass-border: rgba(255, 255, 255, 0.22);
+    --glass-line: rgba(255, 255, 255, 0.16);
+    --glass-shadow: 0 24px 56px rgba(0, 0, 0, 0.65),
+                    inset 0 1.5px 1px rgba(255, 255, 255, 0.22),
+                    inset 0 -1px 1px rgba(0, 0, 0, 0.45);
     --text-primary: #fafafa;
-    --text-secondary: #d4d4d8;
+    --text-secondary: #e4e4e7;
     --text-muted: #a1a1aa;
     --accent: #ffffff;
-    --accent-fg: #0a0a0a;
-    --accent-soft: rgba(255, 255, 255, 0.12);
+    --accent-fg: #09090b;
+    --accent-soft: rgba(255, 255, 255, 0.14);
 }
 
 body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
